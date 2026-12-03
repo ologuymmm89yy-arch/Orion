@@ -42,6 +42,16 @@ The ISO will be written to `distro/out/`. The build script layers the OrionOS
 settings over Archiso's current `releng` profile so BIOS and UEFI boot files
 are included.
 
+## Boot troubleshooting
+
+The earlier `v0.1.0-orionos-vbox` preview included a NetworkManager service
+override with an invalid startup command. This has been removed from the
+profile; build a new ISO from the updated branch to get the fix. On the older
+image, NetworkManager may fail to start, with DNS and time-sync failures as
+possible follow-on errors. A wait for a `/dev/disk/by-uuid/...` device is a
+separate storage/device timeout and needs its exact UUID and surrounding log
+lines to diagnose.
+
 ## Write to USB
 
 Replace `/dev/sdX` with the USB device:
