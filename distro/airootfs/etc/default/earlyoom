@@ -1,0 +1,1 @@
+EARLYOOM_ARGS=-r 60 -m 10 -s 90 --avoid=^(systemd|systemd-journald|systemd-oomd|dbus|dbus-daemon|polkitd|NetworkManager|wpa_supplicant|bluetoothd|sddm|plasmashell|kwin_x11|kwin_wayland|Xwayland|pipewire|pipewire-pulse|wireplumber|gamescope|steam|.*\\.exe)$ --prefer=^(chrome|chromium|chromium-browser|firefox|thunderbird|electron|code|.*electron)$

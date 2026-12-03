@@ -1,0 +1,10 @@
+NAME="OrionOS"
+PRETTY_NAME="OrionOS"
+ID=orion
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;91;151;255"
+HOME_URL="https://github.com/ologuymmm89yy-arch/Orion"
+DOCUMENTATION_URL="https://archlinux.org/"
+SUPPORT_URL="https://github.com/ologuymmm89yy-arch/Orion/issues"
+LOGO=distributor-logo

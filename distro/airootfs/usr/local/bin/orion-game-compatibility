@@ -1,0 +1,162 @@
+#!/usr/bin/bash
+
+set -euo pipefail
+
+tmpdir=$(mktemp -d)
+trap 'rm -rf -- "$tmpdir"' EXIT
+
+http_get() {
+    curl --silent --show-error --location --max-time 20 \
+        --user-agent "OrionOS-GameCompatibility/0.1" \
+        --output "$2" --write-out '%{http_code}' "$1"
+}
+
+while true; do
+    query=$(dialog --clear --title "Orion Game Compatibility" \
+        --inputbox "Enter a game title or Steam App ID:" 10 70 \
+        3>&1 1>&2 2>&3) || exit 0
+    [[ -n "$query" ]] || continue
+
+    if [[ "$query" =~ ^[0-9]+$ ]]; then
+        appid=$query
+        game_name="Steam App $appid"
+        detail_code=$(http_get \
+            "https://store.steampowered.com/api/appdetails?appids=${appid}&filters=basic&l=en&cc=us" \
+            "$tmpdir/steam-details.json") || detail_code=000
+        if [[ "$detail_code" == 200 ]]; then
+            game_name=$(jq -r --arg id "$appid" \
+                '.[$id].data.name // empty' "$tmpdir/steam-details.json") ||
+                game_name="Steam App $appid"
+            [[ -n "$game_name" ]] || game_name="Steam App $appid"
+        fi
+    else
+        encoded_query=$(printf '%s' "$query" | jq -sRr @uri)
+        search_code=$(http_get \
+            "https://store.steampowered.com/api/storesearch/?term=${encoded_query}&l=en&cc=us" \
+            "$tmpdir/steam-search.json") || search_code=000
+        if [[ "$search_code" != 200 ]]; then
+            dialog --msgbox "Steam search is unavailable (HTTP ${search_code}). Check your connection and try again." 9 75
+            continue
+        fi
+
+        mapfile -t search_options < <(
+            jq -r '.items[] | select(.type == "app") | "\(.id)\t\(.name)"' \
+                "$tmpdir/steam-search.json" | head -n 12
+        )
+        if [[ ${#search_options[@]} -eq 0 ]]; then
+            dialog --msgbox "No Steam games matched that search." 8 60
+            continue
+        fi
+
+        menu_options=()
+        for item in "${search_options[@]}"; do
+            IFS=$'\t' read -r result_id result_name <<<"$item"
+            menu_options+=("$result_id" "$result_name")
+        done
+
+        appid=$(dialog --clear --title "Choose a Steam game" \
+            --menu "Select the matching game:" 20 80 12 \
+            "${menu_options[@]}" 3>&1 1>&2 2>&3) || continue
+        game_name=$(jq -r --arg id "$appid" \
+            '[.items[] | select((.id | tostring) == $id)][0].name // empty' \
+            "$tmpdir/steam-search.json")
+    fi
+
+    proton_code=$(http_get \
+        "https://www.protondb.com/api/v1/reports/summaries/${appid}.json" \
+        "$tmpdir/protondb.json") || proton_code=000
+    if [[ "$proton_code" == 200 ]] && jq -e . "$tmpdir/protondb.json" >/dev/null 2>&1; then
+        proton_tier=$(jq -r '.tier // "unknown"' "$tmpdir/protondb.json")
+        proton_trend=$(jq -r '.trendingTier // "unknown"' "$tmpdir/protondb.json")
+        proton_confidence=$(jq -r '.confidence // "unknown"' "$tmpdir/protondb.json")
+        proton_reports=$(jq -r '.total // 0' "$tmpdir/protondb.json")
+        case "$proton_tier" in
+            platinum) proton_meaning="usually works out of the box" ;;
+            gold) proton_meaning="often works with minor tweaks" ;;
+            silver) proton_meaning="playable with reported issues" ;;
+            bronze) proton_meaning="runs with significant issues" ;;
+            borked) proton_meaning="reported as not working" ;;
+            pending) proton_meaning="not enough reports to rate" ;;
+            *) proton_meaning="no tier interpretation available" ;;
+        esac
+        proton_status="${proton_tier} (${proton_meaning}); trend: ${proton_trend}; confidence: ${proton_confidence}; reports: ${proton_reports}"
+    elif [[ "$proton_code" == 404 ]]; then
+        proton_status="No ProtonDB summary is available yet."
+    else
+        proton_status="ProtonDB unavailable (HTTP ${proton_code})."
+    fi
+
+    anti_code=$(http_get \
+        "https://raw.githubusercontent.com/AreWeAntiCheatYet/AreWeAntiCheatYet/master/games.json" \
+        "$tmpdir/anticheat.json") || anti_code=000
+    anti_record=""
+    if [[ "$anti_code" == 200 ]] && jq -e 'type == "array"' "$tmpdir/anticheat.json" >/dev/null 2>&1; then
+        anti_record=$(jq -c --arg id "$appid" \
+            '[.[] | select(((.storeIds.steam // "") | tostring) == $id)] | .[0] // empty' \
+            "$tmpdir/anticheat.json")
+    fi
+
+    if [[ -n "$anti_record" ]]; then
+        anti_status=$(jq -r '.status // "Unknown"' <<<"$anti_record")
+        anti_names=$(jq -r '(.anticheats // []) | join(", ")' <<<"$anti_record")
+        anti_changed=$(jq -r '.dateChanged // "unknown"' <<<"$anti_record")
+        anti_slug=$(jq -r '.slug // empty' <<<"$anti_record")
+        anti_notes=$(jq -r '[.notes[]? | if type == "array" then .[0] else . end] | join("; ")' \
+            <<<"$anti_record")
+        anti_references=$(jq -r '[.notes[]? | select(type == "array") | .[1] | select(type == "string" and length > 0)] | unique | join("\n")' \
+            <<<"$anti_record")
+        anti_source="Are We Anti-Cheat Yet? status: ${anti_status}; anti-cheat: ${anti_names:-not listed}; updated: ${anti_changed}"
+        [[ -n "$anti_notes" ]] && anti_source+=$'\n'"Notes: ${anti_notes}"
+        [[ -n "$anti_references" ]] && anti_source+=$'\n'"References: ${anti_references}"
+    elif [[ "$anti_code" == 200 ]]; then
+        anti_source="No game entry for this Steam App ID in Are We Anti-Cheat Yet. This does not mean the game has no anti-cheat or is compatible."
+    else
+        anti_source="Anti-cheat data unavailable (HTTP ${anti_code})."
+    fi
+
+    report=$(printf '%s\n\nProtonDB: %s\n\nAnti-cheat: %s\n\nSteam App ID: %s\n\nReports are community/upstream data, not a guarantee of playability.' \
+        "$game_name" "$proton_status" "$anti_source" "$appid")
+    dialog --title "Compatibility report" --msgbox "$report" 18 90
+
+    action=$(dialog --clear --title "$game_name" \
+        --menu "Open a source, launch through Steam, or check another game:" 15 75 6 \
+        steam "Open Steam store page" \
+        protondb "Open ProtonDB reports" \
+        anticheat "Open anti-cheat database" \
+        anticheat_game "Open this game's anti-cheat entry" \
+        launch "Launch through Steam" \
+        again "Check another game" \
+        exit "Close" \
+        3>&1 1>&2 2>&3) || exit 0
+
+    case "$action" in
+        steam)
+            steam "steam://store/${appid}" || dialog --msgbox "Could not open Steam." 8 50
+            ;;
+        protondb)
+            xdg-open "https://www.protondb.com/app/${appid}" ||
+                dialog --msgbox "Could not open ProtonDB in a browser." 8 60
+            ;;
+        anticheat)
+            xdg-open "https://areweanticheatyet.com/" ||
+                dialog --msgbox "Could not open the anti-cheat database." 8 60
+            ;;
+        anticheat_game)
+            if [[ -n "${anti_slug:-}" ]]; then
+                xdg-open "https://areweanticheatyet.com/game/${anti_slug}" ||
+                    dialog --msgbox "Could not open the anti-cheat entry." 8 60
+            else
+                dialog --msgbox "No game-specific anti-cheat entry is available." 8 65
+            fi
+            ;;
+        launch)
+            steam "steam://rungameid/${appid}" || dialog --msgbox "Could not launch the game through Steam." 8 65
+            ;;
+        again)
+            continue
+            ;;
+        exit)
+            exit 0
+            ;;
+    esac
+done

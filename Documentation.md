@@ -179,6 +179,8 @@ AFKCallback = <function> - Called with (isAFK, reason) when the state changes.
 
 The minimize control collapses the window into a compact draggable title bar. Pressing the minimize control again restores the window. The close button hides the expanded window; while minimized, that button closes the interface completely and disconnects its events. A hidden window can be reopened with `RightShift` on desktop or the reopen button on touch devices.
 
+`Window:Toggle()` switches visibility. Pass `true` or `false` to set it explicitly; on touch devices the reopen button follows the visibility state.
+
 ### AFK support
 
 AFK detection is opt-in and uses standard Roblox input signals. It marks the user as AFK after the configured timeout, returns to active on input, and also listens for `LocalPlayer.Idled` when available.
@@ -515,6 +517,7 @@ Callback = <function> - The function of the colorpicker.
 ColorPicker:Set(Color3.fromRGB(255,255,255))
 ```
 
+Calling `Set` updates the color swatch and both picker markers, and invokes the callback.
 
 ## Creating a Slider
 ```lua
@@ -663,7 +666,7 @@ Modes:Refresh({"Balanced", "Performance", "Quality", "Custom"}, true)
 Dropdown:Refresh(List<table>,true)
 ```
 
-The above boolean value "true" is whether or not the current buttons will be deleted.
+Pass `true` to replace the current options. Pass `false` to append options while keeping the existing ones; duplicates are ignored. If a replacement removes the selected value, the first available option becomes selected (or `...` when empty).
 ### Selecting a dropdown option
 ```lua
 Dropdown:Set("dropdown option")

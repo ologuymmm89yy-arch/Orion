@@ -1972,10 +1972,9 @@ function OrionLib:MakeWindow(WindowConfig)
 
 	TabFunction.Toggle = function()
 		MainWindow.Visible = not MainWindow.Visible
-		if MainWindow.Visible then
-			UIHidden = false
-		else
-			UIHidden = true
+		UIHidden = not MainWindow.Visible
+		if MobileReopen then
+			MobileReopen.Visible = UIHidden
 		end
 	end
 
@@ -2697,10 +2696,10 @@ function OrionLib:MakeWindow(WindowConfig)
 				DropdownConfig.Searchable = DropdownConfig.Searchable == true
 				DropdownConfig.SearchPlaceholder = DropdownConfig.SearchPlaceholder or OrionLib:Translate("Search", "Search...")
 
-				local Dropdown = {Value = DropdownConfig.Default, Options = DropdownConfig.Options, Buttons = {}, Toggled = false, Type = "Dropdown", Save = DropdownConfig.Save}
+				local Dropdown = {Value = DropdownConfig.Default, Options = {}, Buttons = {}, Toggled = false, Type = "Dropdown", Save = DropdownConfig.Save}
 				local MaxElements = 5
 
-				if not table.find(Dropdown.Options, Dropdown.Value) then
+				if not table.find(DropdownConfig.Options, Dropdown.Value) then
 					Dropdown.Value = "..."
 				end
 
@@ -2854,40 +2853,68 @@ function OrionLib:MakeWindow(WindowConfig)
 					end
 				end	
 
+				local function UpdateDropdownSelection()
+					for _, Button in pairs(Dropdown.Buttons) do
+						TweenService:Create(Button, TweenInfo.new(.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1}):Play()
+						TweenService:Create(Button.Title, TweenInfo.new(.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 0.4}):Play()
+					end
+
+					local SelectedButton = Dropdown.Buttons[Dropdown.Value]
+					if SelectedButton then
+						TweenService:Create(SelectedButton, TweenInfo.new(.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0}):Play()
+						TweenService:Create(SelectedButton.Title, TweenInfo.new(.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 0}):Play()
+					end
+				end
+
 				function Dropdown:Refresh(Options, Delete)
+					if type(Options) ~= "table" then
+						warn("Orion Library - Dropdown:Refresh expects an options table.")
+						return false
+					end
+
 					if Delete then
-						for _,v in pairs(Dropdown.Buttons) do
-							v:Destroy()
+						for _, Button in pairs(Dropdown.Buttons) do
+							Button:Destroy()
 						end    
-						table.clear(Dropdown.Options)
+						Dropdown.Options = {}
 						table.clear(Dropdown.Buttons)
 						OptionOrder = 0
 					end
-					Dropdown.Options = Options
-					AddOptions(Dropdown.Options)
+
+					for _, Option in ipairs(Options) do
+						if not table.find(Dropdown.Options, Option) then
+							table.insert(Dropdown.Options, Option)
+						end
+					end
+
+					local OptionsToAdd = {}
+					for _, Option in ipairs(Dropdown.Options) do
+						if not Dropdown.Buttons[Option] then
+							table.insert(OptionsToAdd, Option)
+						end
+					end
+					AddOptions(OptionsToAdd)
+
+					if not table.find(Dropdown.Options, Dropdown.Value) then
+						Dropdown.Value = Dropdown.Options[1] or "..."
+						DropdownFrame.F.Selected.Text = Dropdown.Value
+					end
+					UpdateDropdownSelection()
 					ApplyDropdownFilter()
+					return true
 				end  
 
 				function Dropdown:Set(Value)
 					if not table.find(Dropdown.Options, Value) then
 						Dropdown.Value = "..."
 						DropdownFrame.F.Selected.Text = Dropdown.Value
-						for _, v in pairs(Dropdown.Buttons) do
-							TweenService:Create(v,TweenInfo.new(.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),{BackgroundTransparency = 1}):Play()
-							TweenService:Create(v.Title,TweenInfo.new(.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),{TextTransparency = 0.4}):Play()
-						end	
+						UpdateDropdownSelection()
 						return
 					end
 
 					Dropdown.Value = Value
 					DropdownFrame.F.Selected.Text = Dropdown.Value
-
-					for _, v in pairs(Dropdown.Buttons) do
-						TweenService:Create(v,TweenInfo.new(.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),{BackgroundTransparency = 1}):Play()
-						TweenService:Create(v.Title,TweenInfo.new(.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),{TextTransparency = 0.4}):Play()
-					end	
-					TweenService:Create(Dropdown.Buttons[Value],TweenInfo.new(.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),{BackgroundTransparency = 0}):Play()
-					TweenService:Create(Dropdown.Buttons[Value].Title,TweenInfo.new(.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),{TextTransparency = 0}):Play()
+					UpdateDropdownSelection()
 					return DropdownConfig.Callback(Dropdown.Value)
 				end
 
@@ -2901,7 +2928,7 @@ function OrionLib:MakeWindow(WindowConfig)
 					}):Play()
 				end)
 
-				Dropdown:Refresh(Dropdown.Options, false)
+				Dropdown:Refresh(DropdownConfig.Options, false)
 				Dropdown:Set(Dropdown.Value)
 				if DropdownConfig.Flag then				
 					OrionLib.Flags[DropdownConfig.Flag] = Dropdown
@@ -3335,15 +3362,12 @@ function OrionLib:MakeWindow(WindowConfig)
 					SaveCfg(game.GameId)
 				end
 
-				ColorH = 1 - (math.clamp(HueSelection.AbsolutePosition.Y - Hue.AbsolutePosition.Y, 0, Hue.AbsoluteSize.Y) / Hue.AbsoluteSize.Y)
-				ColorS = (math.clamp(ColorSelection.AbsolutePosition.X - Color.AbsolutePosition.X, 0, Color.AbsoluteSize.X) / Color.AbsoluteSize.X)
-				ColorV = 1 - (math.clamp(ColorSelection.AbsolutePosition.Y - Color.AbsolutePosition.Y, 0, Color.AbsoluteSize.Y) / Color.AbsoluteSize.Y)
-
 				AddConnection(Color.InputBegan, function(input)
 					if IsPointerInput(input) then
 						if ColorInput then ColorInput:Disconnect() end
 						ColorInput = AddConnection(UserInputService.InputChanged, function(pointer)
 							if pointer.UserInputType ~= Enum.UserInputType.MouseMovement and pointer.UserInputType ~= Enum.UserInputType.Touch then return end
+							if Color.AbsoluteSize.X <= 0 or Color.AbsoluteSize.Y <= 0 then return end
 							local ColorX = (math.clamp(pointer.Position.X - Color.AbsolutePosition.X, 0, Color.AbsoluteSize.X) / Color.AbsoluteSize.X)
 							local ColorY = (math.clamp(pointer.Position.Y - Color.AbsolutePosition.Y, 0, Color.AbsoluteSize.Y) / Color.AbsoluteSize.Y)
 							ColorSelection.Position = UDim2.new(ColorX, 0, ColorY, 0)
@@ -3367,6 +3391,7 @@ function OrionLib:MakeWindow(WindowConfig)
 						if HueInput then HueInput:Disconnect() end
 						HueInput = AddConnection(UserInputService.InputChanged, function(pointer)
 							if pointer.UserInputType ~= Enum.UserInputType.MouseMovement and pointer.UserInputType ~= Enum.UserInputType.Touch then return end
+							if Hue.AbsoluteSize.Y <= 0 then return end
 							local HueY = (math.clamp(pointer.Position.Y - Hue.AbsolutePosition.Y, 0, Hue.AbsoluteSize.Y) / Hue.AbsoluteSize.Y)
 
 							HueSelection.Position = UDim2.new(0.5, 0, HueY, 0)
@@ -3386,9 +3411,18 @@ function OrionLib:MakeWindow(WindowConfig)
 				end)
 
 				function Colorpicker:Set(Value)
+					if typeof(Value) ~= "Color3" then
+						warn("Orion Library - Colorpicker:Set expects a Color3 value.")
+						return false
+					end
+					ColorH, ColorS, ColorV = Color3.toHSV(Value)
 					Colorpicker.Value = Value
-					ColorpickerBox.BackgroundColor3 = Colorpicker.Value
+					ColorpickerBox.BackgroundColor3 = Value
+					Color.BackgroundColor3 = Color3.fromHSV(ColorH, 1, 1)
+					HueSelection.Position = UDim2.new(0.5, 0, 1 - ColorH, 0)
+					ColorSelection.Position = UDim2.new(ColorS, 0, 1 - ColorV, 0)
 					ColorpickerConfig.Callback(Colorpicker.Value)
+					return true
 				end
 
 				Colorpicker:Set(Colorpicker.Value)
@@ -3526,7 +3560,15 @@ function OrionLib:MakeWindow(WindowConfig)
 		end,
 		Toggle = function(_, Visible)
 			if MainWindow then
-				MainWindow.Visible = Visible ~= false
+				if type(Visible) == "boolean" then
+					MainWindow.Visible = Visible
+				else
+					MainWindow.Visible = not MainWindow.Visible
+				end
+				UIHidden = not MainWindow.Visible
+				if MobileReopen then
+					MobileReopen.Visible = UIHidden
+				end
 			end
 			return MainWindow
 		end,

@@ -1,0 +1,27 @@
+#!/usr/bin/bash
+
+set -euo pipefail
+
+echo "OrionOS Memory Protection"
+echo
+
+awk '/^MemTotal:/{total=$2} /^MemAvailable:/{available=$2} END{
+    if (total > 0) printf "Memory: %.1f%% available\n", available*100/total
+}' /proc/meminfo
+
+awk '/^SwapTotal:/{total=$2} /^SwapFree:/{free=$2} END{
+    if (total > 0) printf "Swap:   %.1f%% available\n", free*100/total
+    else print "Swap:   disabled"
+}' /proc/meminfo
+
+echo
+echo "Kernel pressure:"
+for file in /proc/pressure/{memory,io,cpu}; do
+    [[ -r "$file" ]] &&
+        printf "  %-8s %s\n" "$(basename "$file"):" "$(tr '\n' ' ' <"$file")"
+done
+
+echo
+echo "Recent OOM and pressure events:"
+journalctl --since "-10 minutes" \
+    -t systemd-oomd -t earlyoom -o cat 2>/dev/null | tail -n 20

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Orion Gaming
+Comment=Inspect Steam, Proton, Gamescope and performance tools
+Exec=/usr/local/bin/orion-gaming
+Icon=applications-games
+Terminal=true
+Categories=Game;

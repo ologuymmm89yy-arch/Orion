@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install OrionOS
+Comment=Install OrionOS and configure the EFI bootloader
+Exec=sudo konsole -e /usr/local/bin/orion-install
+Icon=system-software-install
+Terminal=false
+Categories=System;
