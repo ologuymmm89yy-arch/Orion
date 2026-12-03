@@ -21,7 +21,48 @@ sha256sum --check OrionOS-2026.12.03-x86_64.iso.sha256
 ```
 
 The reconstructed ISO must report the expected SHA-256 recorded in the
-checksum file.
+checksum file. In Windows PowerShell, do not use `cat` to combine ISO parts:
+it treats them as text. From the folder containing both parts and the
+checksum, use binary streams instead:
+
+```powershell
+$parts = @(
+    ".\OrionOS-2026.12.03-x86_64.iso.part-00",
+    ".\OrionOS-2026.12.03-x86_64.iso.part-01"
+)
+$output = ".\OrionOS-2026.12.03-x86_64.iso"
+
+foreach ($part in $parts) {
+    if (-not (Test-Path -LiteralPath $part -PathType Leaf)) {
+        throw "Missing ISO part: $part"
+    }
+}
+
+$outputStream = [System.IO.File]::Create($output)
+try {
+    foreach ($part in $parts) {
+        $partStream = [System.IO.File]::OpenRead($part)
+        try {
+            $partStream.CopyTo($outputStream)
+        }
+        finally {
+            $partStream.Dispose()
+        }
+    }
+}
+finally {
+    $outputStream.Dispose()
+}
+
+$expected = ((Get-Content -Raw ".\OrionOS-2026.12.03-x86_64.iso.sha256").Trim() -split "\s+")[0].ToLowerInvariant()
+$actual = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($actual -ne $expected) {
+    throw "SHA-256 mismatch: expected $expected, got $actual"
+}
+"SHA-256 verified: $actual"
+```
+
+Administrator privileges are not required to combine or verify the files.
 
 ## VirtualBox test settings
 
