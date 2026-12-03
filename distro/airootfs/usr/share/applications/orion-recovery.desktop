@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Orion Recovery
-Comment=Repair boot, disks, snapshots and network
-Exec=sudo konsole -e /usr/local/bin/orion-recovery
-Icon=system-reboot
-Terminal=false
-Categories=System;

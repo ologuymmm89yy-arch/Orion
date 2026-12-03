@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Orion Game Compatibility
-Comment=Check Steam, ProtonDB and Linux anti-cheat reports
-Exec=konsole -e /usr/local/bin/orion-game-compatibility
-Icon=applications-games
-Terminal=false
-Categories=Game;

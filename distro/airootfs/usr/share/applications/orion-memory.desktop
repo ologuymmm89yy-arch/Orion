@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Orion Memory
-Comment=Check memory pressure and OOM protection
-Exec=konsole -e /usr/local/bin/orion-oom-status
-Icon=preferences-system-memory
-Terminal=false
-Categories=System;

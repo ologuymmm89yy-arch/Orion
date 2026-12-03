@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Orion Hardware
-Comment=View CPU, memory, storage and connected devices
-Exec=/usr/local/bin/orion-hardware
-Icon=computer
-Terminal=true
-Categories=System;

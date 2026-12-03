@@ -1,6 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=OrionOS Welcome
-Exec=/usr/local/bin/orion-welcome
-Terminal=true
-X-KDE-autostart-phase=1
