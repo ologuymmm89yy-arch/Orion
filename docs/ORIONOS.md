@@ -94,4 +94,5 @@ No BIOS password or school/device management lock is bypassed. OrionOS
 recovery tools operate only with the owner's permissions. Disk selection and
 partition changes remain interactive so existing data is not erased by default.
 
-For building or modifying the ISO, see [distro/README.md](../distro/README.md).
+For building or modifying the ISO, see the
+[OrionOS build guide](https://github.com/ologuymmm89yy-arch/Orion/blob/main/distro/README.md).

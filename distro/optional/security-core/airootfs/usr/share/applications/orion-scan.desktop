@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Orion File Scan
+Comment=Scan selected files with ClamAV
+Exec=konsole -e /usr/local/bin/orion-scan
+Icon=security-high
+Terminal=false
+Categories=System;Security;

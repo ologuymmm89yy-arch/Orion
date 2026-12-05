@@ -5,6 +5,16 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT_DIR="${1:-${SCRIPT_DIR}/out}"
 RELENG_PROFILE="/usr/share/archiso/configs/releng"
+SECURITY_PROFILE="${ORION_SECURITY_PROFILE:-none}"
+
+case "$SECURITY_PROFILE" in
+    none|core)
+        ;;
+    *)
+        echo "ORION_SECURITY_PROFILE must be 'none' or 'core'." >&2
+        exit 1
+        ;;
+esac
 
 if [[ $EUID -ne 0 ]]; then
     echo "Build OrionOS as root: sudo ./distro/build.sh [output-dir]" >&2
@@ -33,6 +43,16 @@ cp "${SCRIPT_DIR}/profiledef.sh" \
     "${SCRIPT_DIR}/packages.x86_64" \
     "${SCRIPT_DIR}/pacman.conf" \
     "$PROFILE_DIR/"
+
+if [[ "$SECURITY_PROFILE" == core ]]; then
+    cp -a "${SCRIPT_DIR}/optional/security-core/airootfs/." "$PROFILE_DIR/airootfs/"
+    cat "${SCRIPT_DIR}/optional/security-core/packages.x86_64" >>"$PROFILE_DIR/packages.x86_64"
+    python3 "${SCRIPT_DIR}/optional/security-core/configure-archinstall.py" \
+        "${PROFILE_DIR}/airootfs/usr/share/orion/archinstall/user_configuration.json" \
+        "${SCRIPT_DIR}/optional/security-core/airootfs/etc/systemd/system/clamav-freshclam.service.d/orion-resources.conf" \
+        "${SCRIPT_DIR}/optional/security-core/airootfs/usr/local/bin/orion-scan" \
+        "${SCRIPT_DIR}/optional/security-core/airootfs/usr/share/applications/orion-scan.desktop"
+fi
 
 cleanup() {
     local status=$?

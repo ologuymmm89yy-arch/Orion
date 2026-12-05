@@ -1,0 +1,45 @@
+---
+layout: home
+
+hero:
+  name: Orion
+  text: Arch Linux та OrionOS
+  tagline: Зрозумілі інструкції для знайомства, налаштування й безпечного тестування.
+  actions:
+    - theme: brand
+      text: Почати з Arch Linux
+      link: /uk/arch-linux/
+    - theme: alt
+      text: Дізнатися про OrionOS
+      link: /uk/orionos/
+
+features:
+  - title: Arch Linux без зайвої плутанини
+    details: Термінал, пакети, оновлення та посилання на офіційну ArchWiki.
+    link: /uk/arch-linux/
+  - title: OrionOS
+    details: Експериментальний ігровий дистрибутив і його перевірка у VM.
+    link: /uk/orionos/
+  - title: Обережно з дисками
+    details: SMART, розділи та відновлення з нагадуваннями про резервні копії.
+    link: /uk/orionos/storage-and-recovery
+---
+
+<div class="home-note">
+  OrionOS ще розробляється. Спочатку перевіряй ISO у віртуальній машині;
+  не встановлюй експериментальну збірку на основний комп'ютер без резервної копії.
+</div>
+
+## Як користуватися сайтом
+
+Обери тему у верхньому меню або розділ на бічній панелі. Тут будуть покрокові
+інструкції та відеоуроки. Заглушки для відео замінимо, коли з'являться
+посилання на ролики.
+
+<VideoPlaceholder title="Знайомство із сайтом та OrionOS" />
+
+## Корисні посилання
+
+- [Офіційна ArchWiki](https://wiki.archlinux.org/)
+- [Завантажити Arch Linux](https://archlinux.org/download/)
+- [Репозиторій Orion](https://github.com/ologuymmm89yy-arch/Orion)

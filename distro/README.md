@@ -1,58 +1,100 @@
 # OrionOS
 
-OrionOS is an Arch Linux-based live desktop and installer for PC gaming.
+OrionOS is an experimental Arch Linux-based live desktop and installer for PC
+gaming. It uses KDE Plasma and includes Steam, Lutris, Heroic, Wine/Proton,
+Gamescope, GameMode, MangoHUD, hardware diagnostics, and recovery utilities.
+
+The project is under active development. Test each ISO in a virtual machine
+before considering installation on physical hardware.
 
 ## Included
 
-- KDE Plasma and SDDM
-- Steam, Lutris, Wine, GameMode and MangoHUD
-- AMD and Intel Vulkan/Mesa support
-- NetworkManager, PipeWire and Bluetooth
-- Arch installation through `archinstall`
-- Automatic Systemd-boot and UEFI configuration
-- Plasma system monitor and hardware/storage tools
-- Steam, Lutris, gamescope, GameMode and MangoHUD
-- Heroic Games Launcher for Epic Games Store, GOG and Amazon Games
-- Orion Game Compatibility checker with Steam search, ProtonDB summaries and
-  anti-cheat status data from Are We Anti-Cheat Yet?
-- Valve Proton and Steam Linux Runtime support through Steam
-- ProtonUp-Qt for optional community-compatible Proton builds
-- DXVK, VKD3D, Wine Mono and Wine Gecko compatibility components
-- ZRAM swap and a preconfigured GameMode profile
-- EarlyOOM protection before RAM exhaustion, plus systemd-oomd cgroup pressure control
-- Orion Recovery: native Linux alternatives to startup repair, disk check,
-  system backup, bootloader repair and recovery terminal
-- UEFI firmware settings and Memtest86+ are available from the ISO boot menu
-- Selected disk/file recovery tools (TestDisk/PhotoRec, GNU ddrescue, Foremost)
-- Firmware device/update inspection through fwupd
-- Microsoft PowerShell 7 (`pwsh`), installed from the official release archive
-  with SHA-256 verification during guided installation
-- KDE Discover for graphical app installation and updates
+- KDE Plasma, SDDM, NetworkManager, PipeWire, and Bluetooth;
+- Steam, Lutris, Heroic, Wine/Proton, Gamescope, GameMode, and MangoHUD;
+- Vulkan/Mesa packages and NVIDIA, AMD, and Intel graphics support;
+- Orion Game Compatibility checker with ProtonDB and anti-cheat information;
+- ZRAM, EarlyOOM, and systemd-oomd memory pressure handling;
+- hardware, storage, SMART, and firmware inspection tools;
+- filesystem, snapshot, boot, and file-recovery utilities;
+- Zsh with autosuggestions, syntax highlighting, FZF, and Starship;
+- graphical Flatpak permission management with Flatseal;
+- GSmartControl for drive-health checks;
+- PowerShell 7 for guided OrionOS installations.
+
+Game compatibility depends on each game's graphics requirements, launcher,
+and anti-cheat support. OrionOS does not bypass anti-cheat or device-management
+restrictions.
 
 ## Build requirements
 
-Build on Arch Linux:
+Build on Arch Linux with `archiso` installed:
 
 ```bash
 sudo pacman -Syu archiso
 sudo ./distro/build.sh
 ```
 
-The ISO will be written to `distro/out/`. The build script layers the OrionOS
-settings over Archiso's current `releng` profile so BIOS and UEFI boot files
-are included.
+The ISO is written to `distro/out/`. The build script layers the OrionOS
+profile over Archiso's `releng` profile, which provides BIOS and UEFI boot
+files.
+
+The profile uses level-3 Zstandard compression for initramfs and SquashFS to
+reduce memory use and build time. A tmpfiles rule provides `/dev/fd` and
+`/dev/std*` links needed by the initramfs hook inside the package-install
+chroot.
+
+### Optional security profile
+
+The default ISO does not include ClamAV or YARA. To build an image with the
+optional security tools:
+
+```bash
+sudo env ORION_SECURITY_PROFILE=core ./distro/build.sh
+```
+
+This enables ClamAV signature updates at low CPU and disk I/O priority, and
+provides on-demand scanning through Orion File Scan. YARA is installed without
+third-party rules. No real-time file scanner is enabled. Suricata, Falco, and
+Wazuh are not integrated yet; they need additional network, kernel-driver, or
+manager configuration. See
+[the optional security profile](optional/security-core/README.md).
+
+## App isolation and administrator access
+
+For system components, prefer signed packages from the official Arch
+repositories. For third-party desktop applications, prefer Flatpak from
+Flathub and review permissions with Flatseal. Flatpak sandbox permissions
+vary by application; do not assume every app has minimal access.
+
+Downloading an AppImage, script, or binary from a developer website does not
+isolate or automatically make it trustworthy. Verify publishers and
+signatures/checksums. Steam/Proton games are not automatically placed in an
+extra sandbox to preserve compatibility.
+
+Zsh is the default shell for the live user and is configured for users created
+during OrionOS installation. Use `please command` as an alias for
+`sudo command`, or `admin` to open an administrator shell. Passwordless sudo
+is limited to the disposable live session; installed systems use normal
+administrator authentication.
+
+Linux system files retain normal root ownership and permissions. OrionOS does
+not make the system tree writable to regular users.
 
 ## Boot troubleshooting
 
-The earlier `v0.1.0-orionos-vbox` preview included a NetworkManager service
-override with an invalid startup command. This has been removed from the
-profile; build a new ISO from the updated branch to get the fix. On the older
-image, NetworkManager may fail to start, with DNS and time-sync failures as
-possible follow-on errors. A wait for a `/dev/disk/by-uuid/...` device is a
-separate storage/device timeout and needs its exact UUID and surrounding log
-lines to diagnose.
+An earlier preview included an invalid NetworkManager service override. It was
+removed from the profile; build a new ISO to get the fix. On the old image,
+NetworkManager may fail to start, followed by DNS or time-sync errors.
 
-## Write to USB
+A wait for a `/dev/disk/by-uuid/...` device is a separate storage timeout.
+Diagnose it using the exact UUID and surrounding boot log lines.
+
+If Hyper-V or VirtualBox blocks an unsigned bootloader with Secure Boot, that
+message appears before Linux starts and does not by itself indicate a damaged
+ISO. For testing, change Secure Boot only in that virtual machine's settings.
+Do not bypass firmware passwords or school/device management restrictions.
+
+## Write the ISO to USB
 
 Replace `/dev/sdX` with the USB device:
 
@@ -60,70 +102,62 @@ Replace `/dev/sdX` with the USB device:
 sudo dd if=distro/out/OrionOS-*.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
-Do not use the disk containing the current OS.
+This erases the selected device. Verify the target carefully and do not select
+the disk containing the current operating system.
 
-## Secure Boot
+## Installation
 
-The first boot should work in most UEFI systems. If Secure Boot blocks the image:
+`orion-install` opens the guided Arch installer with OrionOS package, desktop,
+network, graphics, audio, and systemd-boot settings. Disk selection and
+partition changes remain interactive to avoid erasing data unexpectedly.
+Back up important files before installing.
 
-1. Select the USB in the UEFI boot menu.
-2. Temporarily disable Secure Boot only when the owner of the PC is allowed to do so.
-3. Enable Secure Boot again after producing a signed OrionOS build.
+After installation:
 
-For school-managed devices, firmware passwords and management locks must be removed by the device owner or administrator.
+- use **System Monitor** to inspect processes, CPU, memory, and network;
+- use **Partition Manager** to inspect mounted disks and partitions;
+- use **Orion Hardware** for CPU, GPU, USB, and storage information;
+- use **Orion Recovery** for repair actions.
 
-## Installation behavior
+Unmount an installed system in Orion Recovery before filesystem checks. Save
+recovered files to a separate drive. Disk recovery and file carving can take a
+long time.
 
-`orion-install` automatically supplies OrionOS package, desktop, network,
-graphics, audio and Systemd-boot settings. It deliberately leaves disk
-selection and partition wiping interactive: disk layouts cannot be chosen
-automatically without risking data loss.
-
-After installation, use:
-
-- **System Monitor** for processes, CPU, memory and network usage;
-- **Partition Manager** for mounted disks and storage partitions;
-- **Orion Hardware** for CPU, GPU, USB and storage information.
-- **Orion Recovery** for repair actions. The UEFI setup action requests a
-  firmware reboot; it cannot bypass a firmware password or management lock.
-- **Unmount installed system** in Orion Recovery before running filesystem
-  checks or leaving the recovery session.
-
-OrionOS uses selected recovery utilities available in Arch repositories rather
-than enabling the full BlackArch repository. BlackArch is a security-testing
-distribution; installing its whole repository would add unrelated tools and
-increase maintenance and security risk. File carving and disk recovery can
-take a long time; always write recovered files to a separate drive.
+OrionOS uses selected recovery utilities from Arch repositories rather than
+enabling the full BlackArch repository. BlackArch is a security-testing
+distribution; installing its entire repository would add unrelated tools and
+increase maintenance and security risk.
 
 ## Game launchers
 
 Steam and Heroic are installed side by side. Heroic is an open-source client
-for Epic Games Store, GOG and Amazon Games; sign in with the relevant account
-inside Heroic. Game compatibility varies, especially for titles that require
-unsupported anti-cheat or Windows-only services.
+for Epic Games Store, GOG, and Amazon Games. Sign in to the relevant account
+inside Heroic.
 
-Orion Game Compatibility can search by title or Steam App ID, show the current
-ProtonDB tier/report count and the upstream anti-cheat entry when one exists,
-then open the Steam or ProtonDB page or launch the game through Steam. Missing
-anti-cheat data is shown as unknown, not as evidence that a game works. The
-checker requires an internet connection and does not bypass anti-cheat.
-Sources: [ProtonDB](https://www.protondb.com/) and [Are We Anti-Cheat Yet?](https://areweanticheatyet.com/).
+Orion Game Compatibility can search by game title or Steam App ID, show
+ProtonDB reports and upstream anti-cheat information, and open the relevant
+pages. Missing anti-cheat data is shown as unknown, not as evidence that a
+game works. The checker requires an internet connection and does not bypass
+anti-cheat.
+
+Sources: [ProtonDB](https://www.protondb.com/) and
+[Are We Anti-Cheat Yet?](https://areweanticheatyet.com/).
 
 ## PowerShell
 
 The guided installer downloads the pinned PowerShell 7.7.0 Linux x64 release
-from the official PowerShell GitHub project, verifies its SHA-256 checksum, and
-installs `pwsh` under `/opt/microsoft/powershell/7`. Open Konsole and run
-`pwsh` to start it. The Orion profile includes familiar `ipconfig` and
-`systeminfo` aliases plus `Get-OrionNetwork`, `Get-OrionStorage`,
-`Get-OrionHardware`, and `Update-OrionOS`. The version and checksum should be
-updated together when OrionOS moves to a newer upstream release.
+from the official PowerShell GitHub project, verifies its SHA-256 checksum,
+and installs `pwsh` under `/opt/microsoft/powershell/7`. Open Konsole and run
+`pwsh` to start it.
+
+The Orion profile includes familiar `ipconfig` and `systeminfo` aliases plus
+`Get-OrionNetwork`, `Get-OrionStorage`, `Get-OrionHardware`, and
+`Update-OrionOS`. Update the pinned version and checksum together when
+OrionOS moves to a newer upstream release.
 
 ## Familiar desktop
 
-OrionOS uses KDE Plasma, which already provides a bottom taskbar, an application
-launcher, Dolphin file manager, and graphical system settings. KDE Discover
-provides a graphical app/update center; System Monitor and Orion Hardware cover
-common task/device inspection tasks. These are familiar workflows, while
-OrionOS keeps Linux package management and system behavior rather than
-pretending to be Windows.
+KDE Plasma provides a bottom taskbar, application launcher, Dolphin file
+manager, and graphical system settings. KDE Discover provides a graphical
+application and update center; System Monitor and Orion Hardware cover common
+system-inspection tasks.

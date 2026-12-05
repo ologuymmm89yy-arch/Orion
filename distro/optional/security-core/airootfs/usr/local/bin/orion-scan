@@ -1,0 +1,37 @@
+#!/usr/bin/bash
+
+set -uo pipefail
+
+if (( EUID == 0 )); then
+    printf 'Run this scanner as your normal user.\n' >&2
+    exit 2
+fi
+
+if (( $# == 0 )); then
+    set -- "$HOME/Downloads"
+fi
+
+for target in "$@"; do
+    if [[ ! -e "$target" ]]; then
+        printf 'Path does not exist: %s\n' "$target" >&2
+        exit 2
+    fi
+done
+
+printf 'Scanning selected paths with ClamAV using the latest downloaded signatures...\n'
+nice -n 19 ionice -c 3 clamscan --recursive --infected -- "$@"
+status=$?
+
+case "$status" in
+    0)
+        printf 'No threats found.\n'
+        ;;
+    1)
+        printf 'Threats detected. Review the scan results; infected files were not automatically removed.\n' >&2
+        exit 1
+        ;;
+    *)
+        printf 'ClamAV scan failed with exit code %s.\n' "$status" >&2
+        exit "$status"
+        ;;
+esac

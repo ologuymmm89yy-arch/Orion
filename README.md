@@ -13,7 +13,7 @@ Orion is a single repository for two projects:
 | `Documentation.md` | Orion UI API reference |
 | `Examples/` | Orion UI usage examples |
 | `distro/` | OrionOS archiso profile and recovery tools |
-| `docs/` | Markdown documentation index and OrionOS guide |
+| `docs/` | VitePress website for Arch Linux and OrionOS documentation |
 | `DIFFERENCES.md` | Differences from the original Orion project |
 
 ## Orion UI
@@ -42,7 +42,7 @@ Tools:AddButton({
 ```
 
 See [Documentation.md](Documentation.md) for the complete UI API and the
-[documentation index](docs/README.md) for both projects.
+[documentation website](docs/README.md) for Arch Linux and OrionOS.
 
 ## OrionOS
 

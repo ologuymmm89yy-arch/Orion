@@ -1,5 +1,11 @@
 nano
 sudo
+zsh
+zsh-completions
+zsh-autosuggestions
+zsh-syntax-highlighting
+starship
+fzf
 base
 base-devel
 linux
@@ -52,12 +58,14 @@ plasma-pa
 powerdevil
 gamescope
 flatpak
+flatseal
 
 # Hardware and storage tools
 pciutils
 usbutils
 nvme-cli
 smartmontools
+gsmartcontrol
 hdparm
 hwinfo
 inxi
