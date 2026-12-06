@@ -18,7 +18,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Archiso and GitHub CLI
-        run: pacman -Syu --noconfirm --needed archiso github-cli
+        run: |
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -Syu --noconfirm --needed archiso github-cli git
       - name: Build, split, and checksum the ISO
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
