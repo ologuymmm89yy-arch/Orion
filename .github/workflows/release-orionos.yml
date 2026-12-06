@@ -49,8 +49,29 @@ jobs:
           rm -- "$image"
 
           assets=("$output_dir"/OrionOS-x86_64.iso.part-* "$output_dir"/OrionOS-x86_64.iso.sha256)
-          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
-            --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --title "$GITHUB_REF_NAME" \
-            --generate-notes
+          release_args=(
+            --repo "$GITHUB_REPOSITORY"
+            --verify-tag
+            --title "$GITHUB_REF_NAME"
+          )
+          if [[ "$GITHUB_REF_NAME" == *-beta* ]]; then
+            cat >"${RUNNER_TEMP}/release-notes.md" <<'EOF'
+          ## Beta release
+
+          This is an experimental beta build and has not completed end-to-end
+          testing on physical hardware. The updated USB-writing launchers have
+          not been validated on Windows, and the installer has not been
+          comprehensively tested in both BIOS and UEFI virtual machines.
+
+          Test only in a virtual machine first. Do not install on a primary
+          computer or a disk containing data you need to keep. Back up
+          important data before any installation or USB-writing test.
+
+          Report problems in the Orion repository with the hardware, boot mode,
+          and exact error details.
+          EOF
+            release_args+=(--prerelease --notes-file "${RUNNER_TEMP}/release-notes.md")
+          else
+            release_args+=(--generate-notes)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" "${release_args[@]}"

@@ -29,8 +29,10 @@ features:
 ---
 
 <div class="home-note">
-  OrionOS is under development. Test ISO images in a virtual machine first;
-  do not install an experimental build on your main computer without a backup.
+  OrionOS is beta. The current build and new USB-writing tools have not
+  completed end-to-end testing. Test the ISO in a virtual machine first; do
+  not install it on your main computer.
+  <a href="https://github.com/ologuymmm89yy-arch/Orion/releases/tag/orionos-v2026.12.06.5-beta.1">Open the beta release</a>.
 </div>
 
 ## Using this site

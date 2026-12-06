@@ -2,9 +2,13 @@
 
 set -euo pipefail
 
-CONFIG_URL="https://raw.githubusercontent.com/ologuymmm89yy-arch/Orion/main/distro/airootfs/usr/share/orion/archinstall/user_configuration.json"
-MODULES_URL="https://raw.githubusercontent.com/ologuymmm89yy-arch/Orion/main/distro/modules.json"
-MODULE_MANAGER_URL="https://raw.githubusercontent.com/ologuymmm89yy-arch/Orion/main/distro/airootfs/usr/local/bin/orion-modules"
+REPOSITORY="${ORION_REPOSITORY:-ologuymmm89yy-arch/Orion}"
+REF="${ORION_REF:-main}"
+RAW_URL="https://raw.githubusercontent.com/${REPOSITORY}/${REF}"
+CONFIG_URL="${RAW_URL}/distro/airootfs/usr/share/orion/archinstall/user_configuration.json"
+MODULES_URL="${RAW_URL}/distro/modules.json"
+MODULE_MANAGER_URL="${RAW_URL}/distro/airootfs/usr/local/bin/orion-modules"
+INSTALLER_URL="${RAW_URL}/distro/airootfs/usr/local/bin/orion-install"
 
 if [[ $EUID -ne 0 ]]; then
     echo "Run this from the official Arch Linux live environment as root." >&2
@@ -12,12 +16,7 @@ if [[ $EUID -ne 0 ]]; then
     exit 1
 fi
 
-if [[ ! -d /sys/firmware/efi ]]; then
-    echo "Boot the Arch Linux live environment in UEFI mode first." >&2
-    exit 1
-fi
-
-for command in archinstall curl python3; do
+for command in curl lsblk pacman python3 swapon; do
     if ! command -v "$command" >/dev/null 2>&1; then
         echo "Required command not found: $command" >&2
         echo "Use the official Arch Linux installation image and connect to the internet." >&2
@@ -25,18 +24,14 @@ for command in archinstall curl python3; do
     fi
 done
 
-echo "OrionOS online installation"
-echo "This downloads the OrionOS Archinstall profile, not the OrionOS ISO."
-echo "Archinstall will ask you to select and configure the target disk."
-echo "No disk is selected or erased automatically by this script."
-echo
-lsblk -p -o NAME,TYPE,SIZE,FSTYPE,MOUNTPOINTS
-echo
-read -r -p "Type INSTALL to continue to the guided installer: " confirmation
-if [[ "$confirmation" != "INSTALL" ]]; then
-    echo "Installation cancelled."
-    exit 0
+if ! command -v dialog >/dev/null 2>&1; then
+    echo "Installing the Orion Setup dialog interface from the official Arch repositories."
+    pacman -Sy --noconfirm --needed dialog
 fi
+
+echo "OrionOS online installation"
+echo "This downloads Orion Setup and its Archinstall profile, not the OrionOS ISO."
+echo
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/orion-online-install.XXXXXX")"
 cleanup() {
@@ -50,14 +45,15 @@ curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
     "$MODULES_URL" -o "${WORK_DIR}/modules.json"
 curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
     "$MODULE_MANAGER_URL" -o "${WORK_DIR}/orion-modules"
+curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
+    "$INSTALLER_URL" -o "${WORK_DIR}/orion-install"
 python3 -m json.tool "${WORK_DIR}/user_configuration.json" >/dev/null
 python3 -m json.tool "${WORK_DIR}/modules.json" >/dev/null
-chmod 0755 "${WORK_DIR}/orion-modules"
-install -Dm755 "${WORK_DIR}/orion-modules" /run/orion-modules
-install -Dm644 "${WORK_DIR}/modules.json" /run/orion-modules.json
+bash -n "${WORK_DIR}/orion-modules"
+bash -n "${WORK_DIR}/orion-install"
+chmod 0755 "${WORK_DIR}/orion-modules" "${WORK_DIR}/orion-install"
 
-ORION_MODULES_MANIFEST="${WORK_DIR}/modules.json" \
 ORION_ARCHINSTALL_CONFIG="${WORK_DIR}/user_configuration.json" \
-"${WORK_DIR}/orion-modules" choose "$WORK_DIR/user_configuration.json" "${WORK_DIR}/orion-modules-config.json"
-
-archinstall --config "${WORK_DIR}/orion-modules-config.json"
+ORION_MODULES_MANIFEST="${WORK_DIR}/modules.json" \
+ORION_MODULES_MANAGER="${WORK_DIR}/orion-modules" \
+    "${WORK_DIR}/orion-install"

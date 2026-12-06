@@ -4,8 +4,11 @@ OrionOS is an experimental Arch Linux-based live desktop and installer for PC
 gaming. It uses KDE Plasma and includes Steam, Lutris, Heroic, Wine/Proton,
 Gamescope, GameMode, MangoHUD, hardware diagnostics, and recovery utilities.
 
-The project is under active development. Test each ISO in a virtual machine
-before considering installation on physical hardware.
+**The current release, `orionos-v2026.12.06.5-beta.1`, is an untested beta.**
+The ISO, BIOS/UEFI installer, and USB-writing launchers have not completed
+end-to-end testing. Test only in a virtual machine first; do not install it on
+a primary computer or a disk containing data you need to keep. See the
+[beta release](https://github.com/ologuymmm89yy-arch/Orion/releases/tag/orionos-v2026.12.06.5-beta.1).
 
 ## Included
 
@@ -96,25 +99,33 @@ Do not bypass firmware passwords or school/device management restrictions.
 
 ## Write the ISO to USB
 
-On Windows, use [Rufus](https://rufus.ie/) with the verified ISO. On Linux,
-GNOME Disks or the built-in `dd` command can write the image. Replace `/dev/sdX`
-with the whole USB device:
+The download kit has platform-specific launchers in `distro/usb-kit/`. On
+Linux, run:
 
 ```bash
-sudo dd if=distro/out/OrionOS-*.iso of=/dev/sdX bs=4M status=progress oflag=sync
+bash distro/usb-kit/Linux/start.sh
 ```
 
-This erases the selected device. Verify the target carefully and do not select
-the disk containing the current operating system. Do not store Rufus or other
-third-party USB-writing binaries in this repository; download them from their
-official sites.
+On Windows, right-click `distro/usb-kit/Windows/start.bat` and select **Run as
+administrator**. The launchers download the latest ISO parts, assemble the
+image, verify its SHA-256 checksum, list eligible USB disks, and ask for an
+exact confirmation before writing. The selected USB is erased. Pressing
+Ctrl+C during writing stops the process but leaves the USB incomplete. The
+verified ISO and download parts are kept in `Downloads/OrionOS-USB-Kit/`.
+
+Alternatively, use [Rufus](https://rufus.ie/) on Windows or GNOME Disks on
+Linux. Do not store Rufus or other third-party USB-writing binaries in this
+repository; download them from their official sites.
 
 ## Installation
 
-`orion-install` opens the guided Arch installer with OrionOS package, desktop,
-network, graphics, audio, and systemd-boot settings. Disk selection and
-partition changes remain interactive to avoid erasing data unexpectedly.
-Back up important files before installing.
+`orion-install` opens Orion Setup, which detects BIOS or UEFI, selects GRUB or
+systemd-boot accordingly, and prepares a default EXT4 layout for one selected
+whole disk. The installer lists only writable, unmounted disks and asks for
+confirmation before Archinstall can erase the selected disk. This erases all
+existing partitions and data on that disk; back up important files first.
+BIOS mode uses MBR and is limited to disks up to 2 TiB; boot in UEFI mode for
+larger disks.
 
 ### Modular terminal profile
 
@@ -127,8 +138,8 @@ orion-modules list
 sudo orion-modules apply gaming recovery developer
 ```
 
-The same choices are offered interactively before `orion-install` starts and
-the online installer runs Archinstall. Available blocks include KDE desktop,
+The same choices are offered interactively before Orion Setup starts.
+Available blocks include KDE desktop,
 PC gaming, graphics drivers, storage and recovery, optional security tools,
 and developer tools. The command adds selected packages and setup actions to
 the Archinstall configuration, or installs them on an existing OrionOS system.
@@ -161,9 +172,12 @@ curl -fL https://raw.githubusercontent.com/ologuymmm89yy-arch/Orion/main/distro/
 bash install-online.sh
 ```
 
-It downloads the OrionOS Archinstall profile and leaves disk selection and
-partitioning interactive. It does not install Linux from a running Windows
-system and does not bypass firmware or device-management restrictions.
+It downloads and runs the same Orion Setup used by the ISO. BIOS and UEFI are
+supported; Orion Setup selects GRUB for BIOS and systemd-boot for UEFI. After
+you choose a whole disk and confirm erasure, it prepares the default EXT4
+layout. The installer does not run from Windows or bypass firmware or
+device-management restrictions. BIOS mode uses MBR and is limited to disks up
+to 2 TiB; boot in UEFI mode for larger disks.
 
 OrionOS uses selected recovery utilities from Arch repositories rather than
 enabling the full BlackArch repository. BlackArch is a security-testing
@@ -210,6 +224,8 @@ ISO files are published as GitHub Release assets, not committed to the Git
 repository. GitHub Releases limits each asset to under 2 GiB, so the release
 workflow splits the ISO into numbered parts and publishes a SHA-256 checksum.
 The Bash and PowerShell download scripts reassemble the parts and verify the
-checksum. Push a tag matching `orionos-v*` to build and publish a release.
+checksum before offering USB writing. Platform launchers are in
+`distro/usb-kit/Linux/` and `distro/usb-kit/Windows/`. Push a tag matching
+`orionos-v*` to build and publish a release.
 Documentation is built in GitHub Actions, while a connected Render site can
 deploy when its branch is updated.

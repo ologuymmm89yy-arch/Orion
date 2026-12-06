@@ -4,10 +4,12 @@ OrionOS is an experimental Arch Linux-based system for desktop PCs and gaming.
 The current profile includes KDE Plasma, Steam, Lutris, Wine/Proton, GameMode,
 MangoHUD, and diagnostic and recovery tools.
 
-This project is under development and is not a finished replacement for a
-stable operating system. The image and its behavior may change. Start by
-testing it in a virtual machine:
-[VM testing guide](/en/orionos/virtual-machine).
+This is a **beta release**, not a finished replacement for a stable operating
+system. The new image, BIOS/UEFI installer, and USB-writing scripts have not
+completed end-to-end testing. Start only in a virtual machine; do not install
+it on your main computer. See the
+[OrionOS beta release](https://github.com/ologuymmm89yy-arch/Orion/releases/tag/orionos-v2026.12.06.5-beta.1)
+and [VM testing guide](/en/orionos/virtual-machine).
 
 ## What the image includes
 

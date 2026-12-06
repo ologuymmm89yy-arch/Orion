@@ -1,37 +1,44 @@
 # Download and install OrionOS
 
-OrionOS is experimental. Test the image in a virtual machine first and back up
-important data.
+OrionOS is experimental. `orionos-v2026.12.06.5-beta.1` is a beta release:
+the ISO, BIOS/UEFI installer, and USB-writing scripts have not completed
+end-to-end testing. Do not install it on your main computer.
+[Open the beta release](https://github.com/ologuymmm89yy-arch/Orion/releases/tag/orionos-v2026.12.06.5-beta.1).
 
 ## Download the ISO
 
 Find current builds on the
-[GitHub Releases page](https://github.com/ologuymmm89yy-arch/Orion/releases/latest).
+[OrionOS beta release](https://github.com/ologuymmm89yy-arch/Orion/releases/tag/orionos-v2026.12.06.5-beta.1).
 Because GitHub Releases limits each asset to under 2 GiB, each image is
 published in multiple parts. Download every `OrionOS-x86_64.iso.part-*` file
-and the checksum, or run the script to download, join, and verify them:
+and the checksum, or use the platform launcher below to download, join, and
+verify them.
+
+To automatically download the image and write a USB drive on Linux, run:
 
 ```bash
-curl -fL https://raw.githubusercontent.com/ologuymmm89yy-arch/Orion/main/distro/download-orionos.sh -o download-orionos.sh
-bash download-orionos.sh
+bash distro/usb-kit/Linux/start.sh
 ```
 
-On Windows, run the PowerShell script. By default it creates a folder under
-`Downloads`; use `-OutputDirectory` to choose another path:
+On Windows, right-click `distro/usb-kit/Windows/start.bat` and choose **Run as
+administrator**. The scripts download the ISO parts, assemble the image,
+verify its SHA-256 checksum, and list eligible USB disks. You must enter an
+exact confirmation before writing. The selected USB disk will be erased.
+Ctrl+C stops the write but leaves the USB incomplete.
 
-```powershell
-Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/ologuymmm89yy-arch/Orion/main/distro/download-orionos.ps1 -OutFile download-orionos.ps1
-.\download-orionos.ps1 -OpenRufus
-```
-
-It verifies the checksum and opens an installed Rufus or its official website.
-Third-party applications are not stored in the Orion repository.
+The ISO, parts, checksum, and matching launcher are saved under
+`Downloads/OrionOS-USB-Kit/`. You can also write the ISO manually with GNOME
+Disks on Linux or [official Rufus](https://rufus.ie/) on Windows. Third-party
+applications are not stored in the Orion repository.
 
 ## Write a bootable USB drive
 
-- **Windows:** use [official Rufus](https://rufus.ie/), select the verified ISO,
-  and double-check the USB target. Writing erases the selected drive.
-- **Linux:** use GNOME Disks if installed, or the built-in `dd` command:
+- **Linux and Windows:** use the launchers in `distro/usb-kit/`. They verify
+  the ISO, list eligible USB disks, and require confirmation before writing.
+- **Manual option:** use GNOME Disks on Linux or
+  [official Rufus](https://rufus.ie/) on Windows.
+
+To write manually on Linux, use the built-in `dd` command:
 
 ```bash
 lsblk -p -o NAME,TYPE,SIZE,MODEL,MOUNTPOINTS
@@ -47,8 +54,12 @@ disconnect drives that must not be erased. Download
 ## Install from the OrionOS ISO
 
 Boot from the USB drive and open **Orion Install**, or run `orion-install` in
-the terminal. The installer leaves disk selection and partitioning interactive;
-check the target carefully and back up important data first.
+the terminal. Orion Setup supports BIOS and UEFI, selecting GRUB for BIOS and
+systemd-boot for UEFI. Choose a whole disk and confirm erasure to create the
+default EXT4 layout. All partitions and data on the selected disk will be
+erased; back up important files first.
+BIOS mode uses MBR and is limited to disks up to 2 TiB; boot in UEFI mode for
+larger disks.
 
 Use the shared terminal module interface to choose package blocks:
 
@@ -60,9 +71,8 @@ sudo orion-modules apply gaming recovery developer
 The full profile is selected by default: KDE desktop, gaming, graphics drivers,
 storage/recovery, development, and shell tools. Enable the security block
 separately. The installer adds only selected packages and setup actions to
-Archinstall; it does not choose or erase a disk automatically. On an installed
-system, the same command installs packages and runs each selected module's
-setup actions.
+Archinstall. On an installed system, the same command installs packages and
+runs each selected module's setup actions.
 
 The security block adds ClamAV and YARA command-line tools only. To get Orion
 File Scan and the configured signature updater, build with
@@ -82,9 +92,11 @@ bash install-online.sh
 ```
 
 This avoids downloading the large OrionOS ISO, but still requires booting into
-Arch Live and having an internet connection. Archinstall will ask you to select
-the disk and configure partitions manually. Do not run this without a backup of
-any data you need to keep.
+Arch Live and having an internet connection. It runs the same Orion Setup as the
+ISO, supporting both BIOS and UEFI. The selected disk is partitioned only after
+you choose it and confirm erasure. All data on that disk will be erased, so
+back up anything you need to keep. BIOS mode uses MBR and is limited to disks
+up to 2 TiB; boot in UEFI mode for larger disks.
 
 ## Automated builds
 

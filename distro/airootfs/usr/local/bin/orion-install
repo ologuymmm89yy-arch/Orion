@@ -2,37 +2,209 @@
 
 set -euo pipefail
 
-CONFIG_DIR="/usr/share/orion/archinstall"
+BASE_CONFIG="${ORION_ARCHINSTALL_CONFIG:-/usr/share/orion/archinstall/user_configuration.json}"
+MODULES_MANIFEST="${ORION_MODULES_MANIFEST:-/usr/share/orion/modules.json}"
+MODULE_MANAGER="${ORION_MODULES_MANAGER:-/usr/local/bin/orion-modules}"
 
-if [[ $(id -u) -ne 0 ]]; then
-    exec sudo "$0"
-fi
-
-clear
-echo "OrionOS installer"
-echo
-echo "This installer will configure OrionOS as an Arch Linux gaming desktop."
-echo "A guided disk layout is still required. The bootloader, desktop,"
-echo "network, audio, graphics support and OrionOS packages are automatic."
-echo
-
-if [[ ! -d /sys/firmware/efi ]]; then
-    echo "Warning: OrionOS requires UEFI boot mode." >&2
-    echo "Reboot in UEFI mode before installing." >&2
+fail() {
+    local message="$1"
+    printf 'orion-install: %s\n' "$message" >&2
+    if [[ -t 0 && -t 1 ]] && command -v dialog >/dev/null 2>&1; then
+        dialog --clear --title "OrionOS installer" --msgbox "$message" 10 80 || true
+    fi
     exit 1
+}
+
+if [[ $EUID -ne 0 ]]; then
+    command -v sudo >/dev/null 2>&1 || fail "Run this installer as root or install sudo."
+    exec sudo -- "$0" "$@"
 fi
 
-lsblk -p -o NAME,TYPE,SIZE,FSTYPE,MOUNTPOINTS
-echo
-read -rp "Press Enter to open the guided Arch installer, or Ctrl+C to cancel..."
+for command in archinstall dialog install lsblk python3 swapon; do
+    command -v "$command" >/dev/null 2>&1 || fail "Required command not found: $command"
+done
 
-install -Dm755 /usr/local/bin/orion-game-compatibility /run/orion-game-compatibility
-install -Dm644 /usr/share/applications/orion-game-compatibility.desktop \
-    /run/orion-game-compatibility.desktop
-install -Dm755 /usr/local/bin/orion-modules /run/orion-modules
-install -Dm644 /usr/share/orion/modules.json /run/orion-modules.json
+[[ -t 0 && -t 1 ]] || fail "Run Orion Setup from an interactive terminal."
+[[ -f "$BASE_CONFIG" ]] || fail "Archinstall profile not found: $BASE_CONFIG"
+[[ -f "$MODULES_MANIFEST" ]] || fail "Orion modules manifest not found: $MODULES_MANIFEST"
+[[ -x "$MODULE_MANAGER" ]] || fail "Orion module manager is not executable: $MODULE_MANAGER"
 
-MODULE_CONFIG="$(mktemp /tmp/orion-modules-config.XXXXXX.json)"
+if [[ -d /sys/firmware/efi ]]; then
+    BOOT_MODE="UEFI"
+    BOOTLOADER="Systemd-boot"
+else
+    BOOT_MODE="BIOS"
+    BOOTLOADER="Grub"
+fi
+
+dialog --clear --title "OrionOS Setup" --msgbox \
+    "Orion Setup will prepare an automatic EXT4 layout for one whole disk.\n\nBoot mode: $BOOT_MODE\nBootloader: $BOOTLOADER\n\nThe selected disk and all of its partitions will be erased, but only after you confirm the exact disk." \
+    13 78
+
+MODULE_CONFIG="$(mktemp "${TMPDIR:-/tmp}/orion-install.XXXXXX.json")"
 trap 'rm -f -- "$MODULE_CONFIG"' EXIT
-/usr/local/bin/orion-modules choose "$CONFIG_DIR/user_configuration.json" "$MODULE_CONFIG"
+
+ORION_ARCHINSTALL_CONFIG="$BASE_CONFIG" \
+ORION_MODULES_MANIFEST="$MODULES_MANIFEST" \
+    "$MODULE_MANAGER" choose "$BASE_CONFIG" "$MODULE_CONFIG"
+
+DISK_JSON="$(lsblk --json --bytes --paths --output PATH,TYPE,SIZE,MODEL,RO,MOUNTPOINTS)"
+ACTIVE_SWAPS="$(swapon --show --noheadings --raw --output NAME)"
+DISK_ROWS="$(
+    python3 -c '
+import json
+import os
+import sys
+
+devices = json.load(sys.stdin)["blockdevices"]
+active_swaps = {
+    os.path.realpath(line.strip())
+    for line in sys.argv[1].splitlines()
+    if line.strip()
+}
+
+def has_mount_or_active_volume(device):
+    if any(device.get("mountpoints") or []):
+        return True
+    if os.path.realpath(device.get("path", "")) in active_swaps:
+        return True
+    if device.get("type") in {"crypt", "lvm", "raid0", "raid1", "raid10", "raid5", "raid6", "mpath"}:
+        return True
+    return any(has_mount_or_active_volume(child) for child in device.get("children") or [])
+
+for device in devices:
+    if device.get("type") != "disk" or device.get("ro") or has_mount_or_active_volume(device):
+        continue
+    path = device.get("path")
+    size = int(device.get("size") or 0)
+    if not path or size <= 0:
+        continue
+    model = " ".join(str(device.get("model") or "Unknown model").split())
+    print(f"{path}\t{size}\t{model} ({size / 1024**3:.1f} GiB)")
+' "$ACTIVE_SWAPS" <<<"$DISK_JSON"
+)" || fail "Could not read the available disks."
+
+declare -a DISK_PATHS=()
+declare -a DISK_SIZES=()
+declare -a DISK_CHOICES=()
+while IFS=$'\t' read -r disk_path disk_size disk_label; do
+    [[ -n "$disk_path" ]] || continue
+    DISK_PATHS+=("$disk_path")
+    DISK_SIZES+=("$disk_size")
+    DISK_CHOICES+=("$disk_path" "$disk_label")
+done <<<"$DISK_ROWS"
+
+if ((${#DISK_PATHS[@]} == 0)); then
+    fail "No writable, unmounted whole disks were found. Mounted disks, active swap, and active volume mappings are excluded."
+fi
+
+if selected_disk="$(
+    dialog --clear --title "Select installation disk" \
+        --menu "Choose the whole disk to install OrionOS onto. Mounted and active disks are not listed." \
+        20 100 10 "${DISK_CHOICES[@]}" 3>&1 1>&2 2>&3
+)"; then
+    :
+else
+    status=$?
+    if ((status == 1 || status == 255)); then
+        echo "Installation cancelled."
+        exit 0
+    fi
+    fail "The disk selection dialog failed (exit code $status)."
+fi
+
+selected_index=-1
+for index in "${!DISK_PATHS[@]}"; do
+    if [[ "${DISK_PATHS[$index]}" == "$selected_disk" ]]; then
+        selected_index="$index"
+        break
+    fi
+done
+((selected_index >= 0)) || fail "The selected disk is no longer available."
+
+if [[ "$BOOT_MODE" == "BIOS" ]] && ((DISK_SIZES[selected_index] > 2 * 1024**4)); then
+    fail "BIOS mode uses an MBR partition table, which cannot address this disk's full capacity. Boot OrionOS in UEFI mode to install onto disks larger than 2 TiB."
+fi
+
+python3 - "$MODULE_CONFIG" "$selected_disk" "$BOOT_MODE" "$BOOTLOADER" <<'PY'
+import asyncio
+import json
+import sys
+from pathlib import Path
+
+from archinstall.lib.disk.default_layouts import suggest_single_disk_layout
+from archinstall.lib.disk.device_handler import device_handler
+from archinstall.lib.hardware import SysInfo
+from archinstall.lib.models.device import (
+    DiskLayoutConfiguration,
+    DiskLayoutType,
+    FilesystemType,
+)
+
+config_path, disk_path, boot_mode, bootloader = sys.argv[1:]
+if SysInfo.has_uefi() != (boot_mode == "UEFI"):
+    raise SystemExit("Firmware boot-mode detection changed during installation; restart Orion Setup.")
+
+device = device_handler.get_device(Path(disk_path))
+if device is None:
+    raise SystemExit(f"Archinstall cannot find the selected disk: {disk_path}")
+
+modification = asyncio.run(
+    suggest_single_disk_layout(
+        device,
+        filesystem_type=FilesystemType.EXT4,
+        separate_home=False,
+    )
+)
+config = json.loads(Path(config_path).read_text(encoding="utf-8"))
+config["disk_config"] = DiskLayoutConfiguration(
+    config_type=DiskLayoutType.Default,
+    device_modifications=[modification],
+).json()
+config["bootloader_config"] = {
+    "bootloader": bootloader,
+    "uki": False,
+    "removable": False,
+}
+config.pop("bootloader", None)
+
+Path(config_path).write_text(
+    json.dumps(config, ensure_ascii=False, indent=2) + "\n",
+    encoding="utf-8",
+)
+PY
+
+selected_label=""
+for ((index = 0; index < ${#DISK_PATHS[@]}; index++)); do
+    if [[ "${DISK_PATHS[$index]}" == "$selected_disk" ]]; then
+        selected_label="${DISK_CHOICES[$((index * 2 + 1))]}"
+        break
+    fi
+done
+
+if dialog --clear --title "Confirm disk erasure" --yesno \
+    "Install OrionOS in $BOOT_MODE mode using $BOOTLOADER?\n\nTarget: $selected_disk\nDevice: $selected_label\n\nWARNING: Archinstall will erase the partition table and all data on this entire disk. This cannot be undone.\n\nContinue only if this is the correct disk and you have backed up anything important." \
+    17 88; then
+    :
+else
+    status=$?
+    if ((status == 1 || status == 255)); then
+        echo "Installation cancelled. No disk changes were made."
+        exit 0
+    fi
+    fail "The disk-erasure confirmation dialog failed (exit code $status)."
+fi
+
+if [[ -x /usr/local/bin/orion-game-compatibility && \
+      -f /usr/share/applications/orion-game-compatibility.desktop ]]; then
+    install -Dm755 /usr/local/bin/orion-game-compatibility /run/orion-game-compatibility
+    install -Dm644 /usr/share/applications/orion-game-compatibility.desktop \
+        /run/orion-game-compatibility.desktop
+fi
+install -Dm755 "$MODULE_MANAGER" /run/orion-modules
+install -Dm644 "$MODULES_MANIFEST" /run/orion-modules.json
+
+dialog --clear --title "OrionOS Setup" --msgbox \
+    "The selected disk is configured. Archinstall will now open for account, locale, and other settings. Review its final summary before it makes any disk changes." \
+    10 78
 archinstall --config "$MODULE_CONFIG"
