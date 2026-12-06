@@ -36,6 +36,7 @@ settings.
 
 ## Guides
 
+- [Download and install OrionOS](/en/orionos/downloads)
 - [Testing in a virtual machine](/en/orionos/virtual-machine)
 - [Games and app installation](/en/orionos/games-and-apps)
 - [Storage and recovery](/en/orionos/storage-and-recovery)

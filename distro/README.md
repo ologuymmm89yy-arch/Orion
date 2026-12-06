@@ -96,14 +96,18 @@ Do not bypass firmware passwords or school/device management restrictions.
 
 ## Write the ISO to USB
 
-Replace `/dev/sdX` with the USB device:
+On Windows, use [Rufus](https://rufus.ie/) with the verified ISO. On Linux,
+GNOME Disks or the built-in `dd` command can write the image. Replace `/dev/sdX`
+with the whole USB device:
 
 ```bash
 sudo dd if=distro/out/OrionOS-*.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 This erases the selected device. Verify the target carefully and do not select
-the disk containing the current operating system.
+the disk containing the current operating system. Do not store Rufus or other
+third-party USB-writing binaries in this repository; download them from their
+official sites.
 
 ## Installation
 
@@ -122,6 +126,20 @@ After installation:
 Unmount an installed system in Orion Recovery before filesystem checks. Save
 recovered files to a separate drive. Disk recovery and file carving can take a
 long time.
+
+### Online installation without the OrionOS ISO
+
+Boot from the official [Arch Linux installation image](https://archlinux.org/download/)
+and run the network installer:
+
+```bash
+curl -fL https://raw.githubusercontent.com/ologuymmm89yy-arch/Orion/main/distro/install-online.sh -o install-online.sh
+bash install-online.sh
+```
+
+It downloads the OrionOS Archinstall profile and leaves disk selection and
+partitioning interactive. It does not install Linux from a running Windows
+system and does not bypass firmware or device-management restrictions.
 
 OrionOS uses selected recovery utilities from Arch repositories rather than
 enabling the full BlackArch repository. BlackArch is a security-testing
@@ -161,3 +179,13 @@ KDE Plasma provides a bottom taskbar, application launcher, Dolphin file
 manager, and graphical system settings. KDE Discover provides a graphical
 application and update center; System Monitor and Orion Hardware cover common
 system-inspection tasks.
+
+## Releases and automated builds
+
+ISO files are published as GitHub Release assets, not committed to the Git
+repository. GitHub Releases limits each asset to under 2 GiB, so the release
+workflow splits the ISO into numbered parts and publishes a SHA-256 checksum.
+The Bash and PowerShell download scripts reassemble the parts and verify the
+checksum. Push a tag matching `orionos-v*` to build and publish a release.
+Documentation is built in GitHub Actions, while a connected Render site can
+deploy when its branch is updated.

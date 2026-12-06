@@ -1,0 +1,52 @@
+name: Build and publish OrionOS
+
+on:
+  push:
+    tags:
+      - "orionos-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    if: github.repository == 'ologuymmm89yy-arch/Orion'
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Archiso and GitHub CLI
+        run: pacman -Syu --noconfirm --needed archiso github-cli
+      - name: Build, split, and checksum the ISO
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          output_dir="${RUNNER_TEMP}/orion-release"
+          mkdir -p "$output_dir"
+          bash distro/build.sh "$output_dir"
+
+          images=("$output_dir"/*.iso)
+          if ((${#images[@]} != 1)); then
+            echo "Expected exactly one OrionOS ISO in $output_dir." >&2
+            exit 1
+          fi
+
+          image="${output_dir}/OrionOS-x86_64.iso"
+          mv -- "${images[0]}" "$image"
+          (
+            cd "$output_dir"
+            sha256sum "$image" | awk '{ print $1 "  OrionOS-x86_64.iso" }' \
+              >OrionOS-x86_64.iso.sha256
+          )
+          split --bytes=1800M --numeric-suffixes=1 --suffix-length=3 \
+            "$image" "${image}.part-"
+          rm -- "$image"
+
+          assets=("$output_dir"/OrionOS-x86_64.iso.part-* "$output_dir"/OrionOS-x86_64.iso.sha256)
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes

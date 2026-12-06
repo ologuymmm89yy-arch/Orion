@@ -35,6 +35,7 @@ OrionOS не обходить паролі прошивки, Secure Boot або 
 
 ## Розділи
 
+- [Завантаження та встановлення OrionOS](/uk/orionos/downloads)
 - [Перевірка у віртуальній машині](/uk/orionos/virtual-machine)
 - [Ігри та встановлення програм](/uk/orionos/games-and-apps)
 - [Диски й відновлення](/uk/orionos/storage-and-recovery)

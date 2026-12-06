@@ -12,6 +12,9 @@ hero:
     - theme: alt
       text: Explore OrionOS
       link: /en/orionos/
+    - theme: alt
+      text: Download OrionOS
+      link: /en/orionos/downloads
 
 features:
   - title: Arch Linux, made clearer

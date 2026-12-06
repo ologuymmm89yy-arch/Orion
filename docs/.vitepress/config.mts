@@ -10,6 +10,10 @@ type LocaleCopy = {
   osVm: string;
   osGames: string;
   osStorage: string;
+  osDownloads: string;
+  uiLibrary: string;
+  uiStart: string;
+  uiGuide: string;
   videos: string;
   footerMessage: string;
   footerCopyright: string;
@@ -23,6 +27,7 @@ const localeTheme = (copy: LocaleCopy) => {
       { text: copy.home, link: path("/") },
       { text: "Arch Linux", link: path("/arch-linux/") },
       { text: "OrionOS", link: path("/orionos/") },
+      { text: copy.uiLibrary, link: path("/orion-ui/") },
       { text: copy.videos, link: path("/resources/videos") },
       {
         text: copy.source,
@@ -59,6 +64,19 @@ const localeTheme = (copy: LocaleCopy) => {
               text: copy.osStorage,
               link: path("/orionos/storage-and-recovery"),
             },
+            {
+              text: copy.osDownloads,
+              link: path("/orionos/downloads"),
+            },
+          ],
+        },
+      ],
+      [path("/orion-ui/")]: [
+        {
+          text: copy.uiLibrary,
+          items: [
+            { text: copy.uiStart, link: path("/orion-ui/") },
+            { text: copy.uiGuide, link: path("/orion-ui/quick-start") },
           ],
         },
       ],
@@ -93,6 +111,10 @@ export default defineConfig({
         osVm: "Проверка в виртуальной машине",
         osGames: "Игры и приложения",
         osStorage: "Диски и восстановление",
+        osDownloads: "Загрузка и установка",
+        uiLibrary: "Orion UI",
+        uiStart: "О библиотеке",
+        uiGuide: "Быстрый старт",
         videos: "Видео",
         footerMessage: "Orion — независимый экспериментальный проект.",
         footerCopyright: "Проверяй команды и береги резервные копии.",
@@ -113,6 +135,10 @@ export default defineConfig({
         osVm: "Testing in a virtual machine",
         osGames: "Games and apps",
         osStorage: "Storage and recovery",
+        osDownloads: "Download and install",
+        uiLibrary: "Orion UI",
+        uiStart: "About the library",
+        uiGuide: "Quick start",
         videos: "Videos",
         footerMessage: "Orion is an independent experimental project.",
         footerCopyright: "Review commands and keep backups.",
@@ -133,6 +159,10 @@ export default defineConfig({
         osVm: "Перевірка у віртуальній машині",
         osGames: "Ігри та програми",
         osStorage: "Диски й відновлення",
+        osDownloads: "Завантаження й встановлення",
+        uiLibrary: "Orion UI",
+        uiStart: "Про бібліотеку",
+        uiGuide: "Швидкий старт",
         videos: "Відео",
         footerMessage: "Orion — незалежний експериментальний проєкт.",
         footerCopyright: "Перевіряй команди та зберігай резервні копії.",

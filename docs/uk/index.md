@@ -12,6 +12,9 @@ hero:
     - theme: alt
       text: Дізнатися про OrionOS
       link: /uk/orionos/
+    - theme: alt
+      text: Завантажити OrionOS
+      link: /uk/orionos/downloads
 
 features:
   - title: Arch Linux без зайвої плутанини
