@@ -1,6 +1,10 @@
 {
   "schema": 1,
   "repository": "ologuymmm89yy-arch/Orion",
+  "sources": {
+    "packages": "Arch Linux repositories (including multilib)",
+    "flatpaks": "Flathub"
+  },
   "modules": [
     {
       "id": "desktop",
@@ -19,6 +23,9 @@
         "partitionmanager",
         "flatpak",
         "flatseal"
+      ],
+      "install_commands": [
+        "systemctl enable sddm.service"
       ]
     },
     {
@@ -27,6 +34,7 @@
       "description": "Steam, Lutris, Proton tools, Gamescope, GameMode and MangoHUD.",
       "enabled_by_default": true,
       "packages": [
+        "flatpak",
         "steam",
         "lutris",
         "gamescope",
@@ -40,6 +48,10 @@
         "wine-gecko",
         "steam-devices",
         "protontricks"
+      ],
+      "flatpaks": [
+        "com.heroicgameslauncher.hgl",
+        "net.davidotek.pupgui2"
       ]
     },
     {
@@ -87,7 +99,7 @@
     {
       "id": "security",
       "name": "Security tools",
-      "description": "Optional ClamAV and YARA utilities for on-demand local scanning.",
+      "description": "ClamAV and YARA command-line tools; scanner services are not configured by this module.",
       "enabled_by_default": false,
       "packages": [
         "clamav",
@@ -98,18 +110,22 @@
       "id": "developer",
       "name": "Developer tools",
       "description": "Build tools, Git, Zsh, modern shell helpers and PowerShell.",
-      "enabled_by_default": false,
+      "enabled_by_default": true,
       "packages": [
         "base-devel",
         "git",
-        "curl",
-        "jq",
         "zsh",
         "zsh-completions",
         "zsh-autosuggestions",
         "zsh-syntax-highlighting",
         "fzf",
-        "starship"
+        "starship",
+        "inxi"
+      ],
+      "install_commands": [
+        "bash -c 'set -euo pipefail; version=7.7.0; archive=/tmp/orion-powershell-${version}.tar.gz; install -d /opt/microsoft/powershell/7; curl -fL \"https://github.com/PowerShell/PowerShell/releases/download/v${version}/powershell-${version}-linux-x64.tar.gz\" -o \"$archive\"; echo \"c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb  ${archive}\" | sha256sum -c -; tar -xzf \"$archive\" -C /opt/microsoft/powershell/7; chmod 0755 /opt/microsoft/powershell/7/pwsh; ln -sfn /opt/microsoft/powershell/7/pwsh /usr/bin/pwsh; rm -f \"$archive\"'",
+        "bash -c 'cat > /opt/microsoft/powershell/7/profile.ps1 << \"ORION_PROFILE\"\nfunction Get-OrionNetwork { ip -brief address }\nfunction Get-OrionStorage { lsblk -e7 -o NAME,TYPE,SIZE,FSTYPE,MOUNTPOINTS }\nfunction Get-OrionHardware { inxi -Fz }\nfunction Get-OrionSystem { uname -a; free -h; df -h / }\nfunction Update-OrionOS { sudo pacman -Syu }\nfunction Get-OrionHelp { Write-Output \"Windows-style commands: ipconfig, systeminfo, dir, cls\"; Write-Output \"Orion commands: Get-OrionNetwork, Get-OrionStorage, Get-OrionHardware, Update-OrionOS\" }\nSet-Alias -Name ipconfig -Value Get-OrionNetwork\nSet-Alias -Name systeminfo -Value Get-OrionSystem\nORION_PROFILE'",
+        "bash -c 'set -euo pipefail; cat > /etc/skel/.zshrc <<\"ORION_ZSHRC\"\nautoload -Uz compinit\nfpath+=(/usr/share/zsh/site-functions)\ncompinit\n[[ -r /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]] && source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh\n[[ -r /usr/share/fzf/completion.zsh ]] && source /usr/share/fzf/completion.zsh\n[[ -r /usr/share/fzf/key-bindings.zsh ]] && source /usr/share/fzf/key-bindings.zsh\neval \"$(starship init zsh)\"\nalias please=\"sudo\"\nalias admin=\"sudo -i\"\n[[ -r /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] && source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh\nORION_ZSHRC\nuseradd -D -s /usr/bin/zsh\nwhile IFS=: read -r name _ uid gid _ home shell; do if [[ \"$uid\" =~ ^[0-9]+$ ]] && (( uid >= 1000 && uid < 60000 )) && [[ -d \"$home\" ]]; then chsh -s /usr/bin/zsh \"$name\"; [[ -e \"$home/.zshrc\" ]] || install -o \"$uid\" -g \"$gid\" -m 0644 /etc/skel/.zshrc \"$home/.zshrc\"; fi; done < /etc/passwd'"
       ]
     }
   ]

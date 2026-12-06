@@ -53,6 +53,8 @@ curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
 python3 -m json.tool "${WORK_DIR}/user_configuration.json" >/dev/null
 python3 -m json.tool "${WORK_DIR}/modules.json" >/dev/null
 chmod 0755 "${WORK_DIR}/orion-modules"
+install -Dm755 "${WORK_DIR}/orion-modules" /run/orion-modules
+install -Dm644 "${WORK_DIR}/modules.json" /run/orion-modules.json
 
 ORION_MODULES_MANIFEST="${WORK_DIR}/modules.json" \
 ORION_ARCHINSTALL_CONFIG="${WORK_DIR}/user_configuration.json" \

@@ -118,18 +118,27 @@ Back up important files before installing.
 
 ### Modular terminal profile
 
-`orion-modules` provides one terminal interface for OrionOS package blocks:
+`orion-modules` provides one terminal interface for OrionOS package blocks.
+The full profile is selected by default; the optional security-tools block is
+off unless selected:
 
 ```bash
 orion-modules list
 sudo orion-modules apply gaming recovery developer
 ```
 
-The same choices are offered interactively before `orion-install` starts.
-Available blocks include KDE desktop, PC gaming, graphics drivers, storage and
-recovery, optional security tools, and developer tools. The command adds
-packages to the Archinstall configuration or installs them on an existing
-OrionOS system; it does not automatically erase disks or replace disk choices.
+The same choices are offered interactively before `orion-install` starts and
+the online installer runs Archinstall. Available blocks include KDE desktop,
+PC gaming, graphics drivers, storage and recovery, optional security tools,
+and developer tools. The command adds selected packages and setup actions to
+the Archinstall configuration, or installs them on an existing OrionOS system.
+It does not automatically erase disks or replace disk choices. The security
+block installs ClamAV and YARA command-line tools only; use the optional
+`ORION_SECURITY_PROFILE=core` build for Orion File Scan and its configured
+signature updater. Packages come from official Arch repositories (including
+multilib), desktop apps from Flathub, and PowerShell from its official GitHub
+release with a pinned SHA-256. AUR packages are not built or installed
+automatically.
 
 After installation:
 

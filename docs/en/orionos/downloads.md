@@ -57,10 +57,19 @@ orion-modules list
 sudo orion-modules apply gaming recovery developer
 ```
 
-The blocks combine official Arch Linux and configured open-source packages:
-KDE desktop, gaming, graphics drivers, storage/recovery, security tools, and
-development. The installer asks for blocks before starting Archinstall. It does
-not choose or erase a disk automatically.
+The full profile is selected by default: KDE desktop, gaming, graphics drivers,
+storage/recovery, development, and shell tools. Enable the security block
+separately. The installer adds only selected packages and setup actions to
+Archinstall; it does not choose or erase a disk automatically. On an installed
+system, the same command installs packages and runs each selected module's
+setup actions.
+
+The security block adds ClamAV and YARA command-line tools only. To get Orion
+File Scan and the configured signature updater, build with
+`ORION_SECURITY_PROFILE=core`.
+Packages come from official Arch Linux repositories, desktop apps from Flathub,
+and PowerShell from its official GitHub release with a pinned SHA-256. AUR
+packages are not built automatically.
 
 ## Install without the OrionOS ISO
 

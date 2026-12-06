@@ -7,6 +7,14 @@ REF="${ORION_REF:-main}"
 MANIFEST_URL="https://raw.githubusercontent.com/${REPOSITORY}/${REF}/distro/modules.json"
 MANIFEST="${ORION_MODULES_MANIFEST:-/usr/share/orion/modules.json}"
 ARCHINSTALL_CONFIG="${ORION_ARCHINSTALL_CONFIG:-/usr/share/orion/archinstall/user_configuration.json}"
+MANIFEST_TEMP=""
+
+cleanup() {
+    if [[ -n "$MANIFEST_TEMP" ]]; then
+        rm -f -- "$MANIFEST_TEMP"
+    fi
+}
+trap cleanup EXIT
 
 download_manifest() {
     if [[ -n "${ORION_MODULES_MANIFEST:-}" && -f "$ORION_MODULES_MANIFEST" ]]; then
@@ -22,6 +30,7 @@ download_manifest() {
     }
     local destination
     destination="$(mktemp "${TMPDIR:-/tmp}/orion-modules.XXXXXX.json")"
+    MANIFEST_TEMP="$destination"
     curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
         "$MANIFEST_URL" -o "$destination"
     python3 -m json.tool "$destination" >/dev/null
@@ -31,6 +40,8 @@ download_manifest() {
 load_modules() {
     python3 - "$MANIFEST" <<'PY'
 import json
+import base64
+import re
 import sys
 
 with open(sys.argv[1], encoding="utf-8") as manifest_file:
@@ -43,21 +54,43 @@ for module in manifest["modules"]:
     required = ("id", "name", "description", "enabled_by_default", "packages")
     if not all(field in module for field in required):
         raise SystemExit("Malformed Orion modules manifest.")
-    if not isinstance(module["packages"], list):
-        raise SystemExit("Module package list must be an array.")
+    if not isinstance(module["id"], str) or not re.fullmatch(r"[a-z0-9-]+", module["id"]):
+        raise SystemExit("Module id must contain lowercase letters, digits, or hyphens.")
+    if not all(isinstance(module[field], str) for field in ("name", "description")):
+        raise SystemExit(f"Module {module['id']} name and description must be strings.")
+    if not isinstance(module["enabled_by_default"], bool):
+        raise SystemExit(f"Module {module['id']} enabled_by_default must be boolean.")
+    if not isinstance(module["packages"], list) or not all(
+        isinstance(package, str) and package for package in module["packages"]
+    ):
+        raise SystemExit(f"Module {module['id']} packages must be non-empty strings.")
+    commands = module.get("install_commands", [])
+    if not isinstance(commands, list) or not all(
+        isinstance(command, str) and command for command in commands
+    ):
+        raise SystemExit(f"Module {module['id']} install_commands must be non-empty strings.")
+    flatpaks = module.get("flatpaks", [])
+    if not isinstance(flatpaks, list) or not all(
+        isinstance(app_id, str) and app_id for app_id in flatpaks
+    ):
+        raise SystemExit(f"Module {module['id']} flatpaks must be non-empty strings.")
     print("\t".join([
         str(module["id"]),
         str(module["name"]),
         str(module["description"]),
         "1" if module["enabled_by_default"] else "0",
         ",".join(module["packages"]),
+        base64.b64encode(json.dumps({
+            "flatpaks": flatpaks,
+            "install_commands": commands,
+        }).encode("utf-8")).decode("ascii"),
     ]))
 PY
 }
 
 list_modules() {
     printf '%-12s %-24s %s\n' "MODULE" "NAME" "DESCRIPTION"
-    while IFS=$'\t' read -r id name description enabled packages; do
+    while IFS=$'\t' read -r id name description enabled packages commands_b64; do
         printf '%-12s %-24s %s\n' "$id" "$name" "$description"
     done < <(load_modules)
 }
@@ -67,7 +100,7 @@ choose_modules() {
     local -a names=()
     local -a descriptions=()
 
-    while IFS=$'\t' read -r id name description enabled packages; do
+    while IFS=$'\t' read -r id name description enabled packages commands_b64; do
         modules+=("$id")
         names+=("$name")
         descriptions+=("$description")
@@ -83,7 +116,7 @@ choose_modules() {
             local status=off
             [[ " ${SELECTED_MODULES[*]-} " == *" ${modules[$index]} "* ]] && status=on
             choices+=("${modules[$index]}" "${names[$index]} — ${descriptions[$index]}" "$status")
-            ((index++))
+            index=$((index + 1))
         done
 
         local result
@@ -100,8 +133,6 @@ choose_modules() {
 
     echo "Select OrionOS modules"
     echo
-    local index=1
-    local -a ids=("${modules[@]}")
     for index in "${!modules[@]}"; do
         local mark=" "
         [[ " ${SELECTED_MODULES[*]-} " == *" ${modules[$index]} "* ]] && mark="*"
@@ -135,6 +166,7 @@ merge_config() {
     local output="${1:-$ARCHINSTALL_CONFIG}"
     python3 - "$MANIFEST" "$ARCHINSTALL_CONFIG" "$output" "${SELECTED_MODULES[@]}" <<'PY'
 import json
+import shlex
 import sys
 
 manifest_path, base_path, output_path, *selected = sys.argv[1:]
@@ -145,13 +177,62 @@ with open(base_path, encoding="utf-8") as base_file:
     config = json.load(base_file)
 
 selected_set = set(selected)
-packages = list(config.get("packages", []))
+known_modules = {module["id"] for module in manifest["modules"]}
+unknown_modules = selected_set - known_modules
+if unknown_modules:
+    raise SystemExit(f"Unknown Orion modules: {', '.join(sorted(unknown_modules))}")
+module_packages = {
+    package
+    for module in manifest["modules"]
+    for package in module["packages"]
+}
+packages = [
+    package
+    for package in config.get("packages", [])
+    if package not in module_packages or package in {"clamav", "yara"}
+]
+module_commands = {
+    command
+    for module in manifest["modules"]
+    for command in module.get("install_commands", [])
+}
+def flatpak_command(app_ids):
+    if not app_ids:
+        return None
+    script = (
+        "set -euo pipefail\n"
+        "flatpak remote-add --system --if-not-exists flathub "
+        "https://flathub.org/repo/flathub.flatpakrepo\n"
+        "flatpak install --system --assumeyes flathub "
+        + " ".join(shlex.quote(app_id) for app_id in app_ids)
+    )
+    return "bash -c " + shlex.quote(script)
+
+module_commands.update(
+    flatpak_command(module["flatpaks"])
+    for module in manifest["modules"]
+    if module.get("flatpaks")
+)
+commands = [
+    command
+    for command in config.get("custom_commands", [])
+    if command not in module_commands
+]
 for module in manifest["modules"]:
     if module["id"] in selected_set:
         for package in module["packages"]:
             if package not in packages:
                 packages.append(package)
+        for command in module.get("install_commands", []):
+            if command not in commands:
+                commands.append(command)
+        if module.get("flatpaks"):
+            command = flatpak_command(module["flatpaks"])
+            if command not in commands:
+                commands.append(command)
 config["packages"] = packages
+config["custom_commands"] = commands
+config.pop("profile", None)
 
 with open(output_path, "w", encoding="utf-8") as output_file:
     json.dump(config, output_file, ensure_ascii=False, indent=2)
@@ -171,14 +252,37 @@ install_modules() {
     }
     local -a packages=()
     mapfile -t module_rows < <(load_modules)
+    local -a install_commands=()
+    local -a flatpak_apps=()
     for requested in "$@"; do
         local found=false
         for row in "${module_rows[@]}"; do
-            IFS=$'\t' read -r id name description enabled module_packages <<<"$row"
+            IFS=$'\t' read -r id name description enabled module_packages actions_b64 <<<"$row"
             if [[ "$id" == "$requested" ]]; then
                 found=true
                 IFS=',' read -r -a module_package_array <<<"$module_packages"
                 packages+=("${module_package_array[@]}")
+                while IFS= read -r -d '' action; do
+                    case "${action%%:*}" in
+                        flatpak)
+                            flatpak_apps+=("${action#*:}")
+                            ;;
+                        command)
+                            install_commands+=("${action#*:}")
+                            ;;
+                    esac
+                done < <(python3 - "$actions_b64" <<'PY'
+import base64
+import json
+import sys
+
+actions = json.loads(base64.b64decode(sys.argv[1]))
+for app_id in actions["flatpaks"]:
+    sys.stdout.buffer.write(b"flatpak:" + app_id.encode("utf-8") + b"\0")
+for command in actions["install_commands"]:
+    sys.stdout.buffer.write(b"command:" + command.encode("utf-8") + b"\0")
+PY
+)
                 break
             fi
         done
@@ -188,7 +292,29 @@ install_modules() {
         }
     done
 
-    pacman -Syu --needed --noconfirm "${packages[@]}"
+    if ((${#packages[@]} == 0)); then
+        echo "No package modules were selected; nothing to install."
+        return 0
+    fi
+
+    local -A seen_packages=()
+    local -a unique_packages=()
+    for package in "${packages[@]}"; do
+        if [[ -z "${seen_packages[$package]+x}" ]]; then
+            seen_packages["$package"]=1
+            unique_packages+=("$package")
+        fi
+    done
+    pacman -Syu --needed "${unique_packages[@]}"
+    if ((${#flatpak_apps[@]} > 0)); then
+        flatpak remote-add --system --if-not-exists flathub \
+            https://flathub.org/repo/flathub.flatpakrepo
+        flatpak install --system --assumeyes flathub "${flatpak_apps[@]}"
+    fi
+    for command in "${install_commands[@]}"; do
+        printf 'Running module setup command.\n'
+        bash -c "$command"
+    done
 }
 
 usage() {
@@ -205,6 +331,7 @@ EOF
 }
 
 download_manifest
+load_modules >/dev/null
 SELECTED_MODULES=()
 
 case "${1:-}" in
