@@ -50,6 +50,7 @@ jobs:
 
           assets=("$output_dir"/OrionOS-x86_64.iso.part-* "$output_dir"/OrionOS-x86_64.iso.sha256)
           gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "$GITHUB_REF_NAME" \
             --generate-notes
