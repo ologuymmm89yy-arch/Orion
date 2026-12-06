@@ -44,7 +44,7 @@ jobs:
             sha256sum "$image" | awk '{ print $1 "  OrionOS-x86_64.iso" }' \
               >OrionOS-x86_64.iso.sha256
           )
-          split --bytes=1800M --numeric-suffixes=1 --suffix-length=3 \
+          split --bytes=2000M --numeric-suffixes=1 --suffix-length=3 \
             "$image" "${image}.part-"
           rm -- "$image"
 
