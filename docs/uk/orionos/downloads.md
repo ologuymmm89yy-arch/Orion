@@ -51,6 +51,18 @@ sudo dd if=OrionOS-x86_64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 `orion-install` у терміналі. Вибір диска та розмітка залишаються інтерактивними;
 уважно перевір диск і спочатку створи резервну копію.
 
+Для вибору програмних блоків використай спільний термінальний інтерфейс:
+
+```bash
+orion-modules list
+sudo orion-modules apply gaming recovery developer
+```
+
+Блоки об'єднують офіційні пакети Arch Linux та налаштовані open-source програми:
+KDE desktop, ігри, графічні драйвери, диски й відновлення, security-інструменти
+та розробку. Встановлювач запитує блоки перед запуском Archinstall. Він не вибирає
+й не стирає диск автоматично.
+
 ## Встановлення без ISO OrionOS
 
 Завантажся з офіційного [образу встановлення Arch Linux](https://archlinux.org/download/)

@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+REPOSITORY="${ORION_REPOSITORY:-ologuymmm89yy-arch/Orion}"
+REF="${ORION_REF:-main}"
+MANIFEST_URL="https://raw.githubusercontent.com/${REPOSITORY}/${REF}/distro/modules.json"
+MANIFEST="${ORION_MODULES_MANIFEST:-/usr/share/orion/modules.json}"
+ARCHINSTALL_CONFIG="${ORION_ARCHINSTALL_CONFIG:-/usr/share/orion/archinstall/user_configuration.json}"
+
+download_manifest() {
+    if [[ -n "${ORION_MODULES_MANIFEST:-}" && -f "$ORION_MODULES_MANIFEST" ]]; then
+        MANIFEST="$ORION_MODULES_MANIFEST"
+        return
+    fi
+    if [[ -f "$MANIFEST" ]]; then
+        return
+    fi
+    command -v curl >/dev/null 2>&1 || {
+        echo "curl is required." >&2
+        exit 1
+    }
+    local destination
+    destination="$(mktemp "${TMPDIR:-/tmp}/orion-modules.XXXXXX.json")"
+    curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
+        "$MANIFEST_URL" -o "$destination"
+    python3 -m json.tool "$destination" >/dev/null
+    MANIFEST="$destination"
+}
+
+load_modules() {
+    python3 - "$MANIFEST" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as manifest_file:
+    manifest = json.load(manifest_file)
+
+if manifest.get("schema") != 1 or not isinstance(manifest.get("modules"), list):
+    raise SystemExit("Unsupported Orion modules manifest.")
+
+for module in manifest["modules"]:
+    required = ("id", "name", "description", "enabled_by_default", "packages")
+    if not all(field in module for field in required):
+        raise SystemExit("Malformed Orion modules manifest.")
+    if not isinstance(module["packages"], list):
+        raise SystemExit("Module package list must be an array.")
+    print("\t".join([
+        str(module["id"]),
+        str(module["name"]),
+        str(module["description"]),
+        "1" if module["enabled_by_default"] else "0",
+        ",".join(module["packages"]),
+    ]))
+PY
+}
+
+list_modules() {
+    printf '%-12s %-24s %s\n' "MODULE" "NAME" "DESCRIPTION"
+    while IFS=$'\t' read -r id name description enabled packages; do
+        printf '%-12s %-24s %s\n' "$id" "$name" "$description"
+    done < <(load_modules)
+}
+
+choose_modules() {
+    local -a modules=()
+    local -a names=()
+    local -a descriptions=()
+
+    while IFS=$'\t' read -r id name description enabled packages; do
+        modules+=("$id")
+        names+=("$name")
+        descriptions+=("$description")
+        if [[ "$enabled" == "1" ]]; then
+            SELECTED_MODULES+=("$id")
+        fi
+    done < <(load_modules)
+
+    if [[ -t 0 && -t 1 ]] && command -v dialog >/dev/null 2>&1; then
+        local -a choices=()
+        local index=0
+        while [[ $index -lt ${#modules[@]} ]]; do
+            local status=off
+            [[ " ${SELECTED_MODULES[*]-} " == *" ${modules[$index]} "* ]] && status=on
+            choices+=("${modules[$index]}" "${names[$index]} — ${descriptions[$index]}" "$status")
+            ((index++))
+        done
+
+        local result
+        result="$(dialog --clear --checklist "Select OrionOS modules" 22 100 12 \
+            "${choices[@]}" 3>&1 1>&2 2>&3)" || return 1
+        SELECTED_MODULES=()
+        read -r -a selected <<<"$result"
+        for module in "${selected[@]}"; do
+            SELECTED_MODULES+=("${module//\"/}")
+        done
+        clear
+        return
+    fi
+
+    echo "Select OrionOS modules"
+    echo
+    local index=1
+    local -a ids=("${modules[@]}")
+    for index in "${!modules[@]}"; do
+        local mark=" "
+        [[ " ${SELECTED_MODULES[*]-} " == *" ${modules[$index]} "* ]] && mark="*"
+        printf "  [%s] %d. %s — %s\n" "$mark" "$((index + 1))" "${names[$index]}" "${descriptions[$index]}"
+    done
+    echo
+    read -r -p "Enter module numbers to toggle (for example: 1 3 5), or press Enter to keep defaults: " -a choices
+    if ((${#choices[@]} == 0)); then
+        return
+    fi
+    for choice in "${choices[@]}"; do
+        if [[ "$choice" =~ ^[0-9]+$ ]] && ((choice >= 1 && choice <= ${#modules[@]})); then
+            local chosen="${modules[$((choice - 1))]}"
+            if [[ " ${SELECTED_MODULES[*]-} " == *" ${chosen} "* ]]; then
+                local -a remaining=()
+                local selected
+                for selected in "${SELECTED_MODULES[@]}"; do
+                    [[ "$selected" == "$chosen" ]] || remaining+=("$selected")
+                done
+                SELECTED_MODULES=("${remaining[@]}")
+            else
+                SELECTED_MODULES+=("$chosen")
+            fi
+        else
+            echo "Ignoring invalid module number: $choice" >&2
+        fi
+    done
+}
+
+merge_config() {
+    local output="${1:-$ARCHINSTALL_CONFIG}"
+    python3 - "$MANIFEST" "$ARCHINSTALL_CONFIG" "$output" "${SELECTED_MODULES[@]}" <<'PY'
+import json
+import sys
+
+manifest_path, base_path, output_path, *selected = sys.argv[1:]
+
+with open(manifest_path, encoding="utf-8") as manifest_file:
+    manifest = json.load(manifest_file)
+with open(base_path, encoding="utf-8") as base_file:
+    config = json.load(base_file)
+
+selected_set = set(selected)
+packages = list(config.get("packages", []))
+for module in manifest["modules"]:
+    if module["id"] in selected_set:
+        for package in module["packages"]:
+            if package not in packages:
+                packages.append(package)
+config["packages"] = packages
+
+with open(output_path, "w", encoding="utf-8") as output_file:
+    json.dump(config, output_file, ensure_ascii=False, indent=2)
+    output_file.write("\n")
+PY
+}
+
+install_modules() {
+    if [[ $EUID -ne 0 ]]; then
+        echo "Module installation requires administrator access." >&2
+        echo "Run: sudo orion-modules apply <module...>" >&2
+        exit 1
+    fi
+    command -v pacman >/dev/null 2>&1 || {
+        echo "pacman is not available in this system." >&2
+        exit 1
+    }
+    local -a packages=()
+    mapfile -t module_rows < <(load_modules)
+    for requested in "$@"; do
+        local found=false
+        for row in "${module_rows[@]}"; do
+            IFS=$'\t' read -r id name description enabled module_packages <<<"$row"
+            if [[ "$id" == "$requested" ]]; then
+                found=true
+                IFS=',' read -r -a module_package_array <<<"$module_packages"
+                packages+=("${module_package_array[@]}")
+                break
+            fi
+        done
+        [[ "$found" == true ]] || {
+            echo "Unknown Orion module: $requested" >&2
+            exit 1
+        }
+    done
+
+    pacman -Syu --needed --noconfirm "${packages[@]}"
+}
+
+usage() {
+    cat <<'EOF'
+Orion module manager
+
+Usage:
+  orion-modules list
+  orion-modules install [module1 module2 ...]
+  orion-modules apply [module1 module2 ...]
+  orion-modules choose [base-config] [output-config]
+  orion-modules merge [base-config] [output-config]
+EOF
+}
+
+download_manifest
+SELECTED_MODULES=()
+
+case "${1:-}" in
+    list)
+        list_modules
+        ;;
+    install|apply)
+        shift
+        if ((${#@} == 0)); then
+            choose_modules
+        fi
+        if ((${#@} == 0)); then
+            set -- "${SELECTED_MODULES[@]}"
+        fi
+        install_modules "$@"
+        ;;
+    choose|merge)
+        shift
+        choose_modules
+        if (($# >= 1)); then
+            ARCHINSTALL_CONFIG="$1"
+            shift
+        fi
+        if (($# >= 1)); then
+            merge_config "$1"
+        else
+            merge_config
+        fi
+        ;;
+    ""|-h|--help)
+        usage
+        ;;
+    *)
+        echo "Unknown command: $1" >&2
+        usage >&2
+        exit 1
+        ;;
+esac

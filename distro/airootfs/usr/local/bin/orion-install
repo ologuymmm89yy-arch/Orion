@@ -29,4 +29,8 @@ read -rp "Press Enter to open the guided Arch installer, or Ctrl+C to cancel..."
 install -Dm755 /usr/local/bin/orion-game-compatibility /run/orion-game-compatibility
 install -Dm644 /usr/share/applications/orion-game-compatibility.desktop \
     /run/orion-game-compatibility.desktop
-archinstall --config "$CONFIG_DIR/user_configuration.json"
+
+MODULE_CONFIG="$(mktemp /tmp/orion-modules-config.XXXXXX.json)"
+trap 'rm -f -- "$MODULE_CONFIG"' EXIT
+/usr/local/bin/orion-modules choose "$CONFIG_DIR/user_configuration.json" "$MODULE_CONFIG"
+archinstall --config "$MODULE_CONFIG"

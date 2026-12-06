@@ -39,6 +39,10 @@ WORK_DIR="${BUILD_ROOT}/work"
 mkdir -p "$PROFILE_DIR" "$OUTPUT_DIR"
 cp -a "${RELENG_PROFILE}/." "$PROFILE_DIR/"
 cp -a "${SCRIPT_DIR}/airootfs/." "$PROFILE_DIR/airootfs/"
+install -Dm755 "${SCRIPT_DIR}/airootfs/usr/local/bin/orion-modules" \
+    "$PROFILE_DIR/airootfs/usr/local/bin/orion-modules"
+install -Dm644 "${SCRIPT_DIR}/modules.json" \
+    "$PROFILE_DIR/airootfs/usr/share/orion/modules.json"
 cp "${SCRIPT_DIR}/profiledef.sh" \
     "${SCRIPT_DIR}/packages.x86_64" \
     "${SCRIPT_DIR}/pacman.conf" \

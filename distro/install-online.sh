@@ -3,6 +3,8 @@
 set -euo pipefail
 
 CONFIG_URL="https://raw.githubusercontent.com/ologuymmm89yy-arch/Orion/main/distro/airootfs/usr/share/orion/archinstall/user_configuration.json"
+MODULES_URL="https://raw.githubusercontent.com/ologuymmm89yy-arch/Orion/main/distro/modules.json"
+MODULE_MANAGER_URL="https://raw.githubusercontent.com/ologuymmm89yy-arch/Orion/main/distro/airootfs/usr/local/bin/orion-modules"
 
 if [[ $EUID -ne 0 ]]; then
     echo "Run this from the official Arch Linux live environment as root." >&2
@@ -44,6 +46,16 @@ trap cleanup EXIT
 
 curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
     "$CONFIG_URL" -o "${WORK_DIR}/user_configuration.json"
+curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
+    "$MODULES_URL" -o "${WORK_DIR}/modules.json"
+curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
+    "$MODULE_MANAGER_URL" -o "${WORK_DIR}/orion-modules"
 python3 -m json.tool "${WORK_DIR}/user_configuration.json" >/dev/null
+python3 -m json.tool "${WORK_DIR}/modules.json" >/dev/null
+chmod 0755 "${WORK_DIR}/orion-modules"
 
-archinstall --config "${WORK_DIR}/user_configuration.json"
+ORION_MODULES_MANIFEST="${WORK_DIR}/modules.json" \
+ORION_ARCHINSTALL_CONFIG="${WORK_DIR}/user_configuration.json" \
+"${WORK_DIR}/orion-modules" choose "$WORK_DIR/user_configuration.json" "${WORK_DIR}/orion-modules-config.json"
+
+archinstall --config "${WORK_DIR}/orion-modules-config.json"

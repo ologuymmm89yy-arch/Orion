@@ -50,6 +50,18 @@ Boot from the USB drive and open **Orion Install**, or run `orion-install` in
 the terminal. The installer leaves disk selection and partitioning interactive;
 check the target carefully and back up important data first.
 
+Use the shared terminal module interface to choose package blocks:
+
+```bash
+orion-modules list
+sudo orion-modules apply gaming recovery developer
+```
+
+The blocks combine official Arch Linux and configured open-source packages:
+KDE desktop, gaming, graphics drivers, storage/recovery, security tools, and
+development. The installer asks for blocks before starting Archinstall. It does
+not choose or erase a disk automatically.
+
 ## Install without the OrionOS ISO
 
 Boot from the official [Arch Linux installation image](https://archlinux.org/download/)

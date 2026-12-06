@@ -56,3 +56,4 @@ chmod 755 /usr/local/bin/orion-recovery
 chmod 755 /usr/local/bin/orion-game-compatibility
 chmod 755 /usr/local/bin/orion-welcome
 chmod 755 /usr/local/bin/orion-install
+chmod 755 /usr/local/bin/orion-modules

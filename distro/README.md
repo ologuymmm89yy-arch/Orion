@@ -116,6 +116,21 @@ network, graphics, audio, and systemd-boot settings. Disk selection and
 partition changes remain interactive to avoid erasing data unexpectedly.
 Back up important files before installing.
 
+### Modular terminal profile
+
+`orion-modules` provides one terminal interface for OrionOS package blocks:
+
+```bash
+orion-modules list
+sudo orion-modules apply gaming recovery developer
+```
+
+The same choices are offered interactively before `orion-install` starts.
+Available blocks include KDE desktop, PC gaming, graphics drivers, storage and
+recovery, optional security tools, and developer tools. The command adds
+packages to the Archinstall configuration or installs them on an existing
+OrionOS system; it does not automatically erase disks or replace disk choices.
+
 After installation:
 
 - use **System Monitor** to inspect processes, CPU, memory, and network;
