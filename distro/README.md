@@ -1,3 +1,8 @@
+[Project Status: Maintenance Paused
+Active development and support for OrionOS are currently paused indefinitely.
+​Important Notice:
+​OrionOS is in beta and is intended for virtual machine (VM) testing only — do not install it on a primary computer or a disk containing data you need to keep.
+​Known issue with the initial release: The first preview/release build failed to boot properly. Use the newer orionos-v2026.12.06.5-beta.1 release (or build a fresh ISO from the latest profile) for VM testing.]
 # OrionOS
 
 OrionOS is an experimental Arch Linux-based live desktop and installer for PC
